@@ -25,20 +25,21 @@ Missing modalities are expected, not an error — leave `fastq_1`/`fastq_2` blan
 `NA` for a patient/tissue/modality combination that wasn't generated (`sample_id` can
 stay filled in), and note why in the `notes` column.
 
-## 2. Stage 1 — nf-core/rnaseq, sarek, smrnaseq
+## 2. Stage 1 — nf-core/rnaseq, smrnaseq
+
+WGS (nf-core/sarek and everything after it) is a self-contained section: see [`WGS/README.md`](../WGS/README.md).
+Its output folder is what `--sarek_results` below points to.
 
 ```bash
 # Split the master sheet (wgs -> sarek, rnaseq -> rnaseq, smrnaseq -> smrnaseq;
 # circrnaseq rows stay for Stage 2). --patients/--batch subset it for tests.
-# --sex-lookup is only needed while the master sheet has no sex column.
+# sarek's sex column comes from the master sheet's sex column (XX, XY or NA).
 python3 stage1/bin/make_stage1_samplesheets.py \
   --master <master samplesheet> \
-  --sex-lookup <csv with patient,sex columns> \
   --outdir stage1/samplesheets/<run_label>
 
 # Run each pipeline (one at a time for tests)
 stage1/run_pipeline.sh rnaseq   stage1/samplesheets/<run_label>/rnaseq_samplesheet.csv   <run_label>
-stage1/run_pipeline.sh sarek    stage1/samplesheets/<run_label>/sarek_samplesheet.csv    <run_label>
 stage1/run_pipeline.sh smrnaseq stage1/samplesheets/<run_label>/smrnaseq_samplesheet.csv <run_label>
 ```
 
@@ -47,8 +48,7 @@ Pipeline settings (versions, `--tools`, references, STAR chimeric flags) are in
 
 - **Stage 1a** — nf-core/rnaseq 3.26.0, `--aligner star_salmon`, strandedness `auto`,
   STAR chimeric output via `--extra_star_align_args`.
-- **Stage 1b** — nf-core/sarek 3.9.0, `--tools mutect2,strelka,ascat,cnvkit,controlfreec,manta,vep`,
-  `--genome GATK.GRCh38`. ASCAT/Control-FREEC need the `sex` column.
+- **WGS** — nf-core/sarek 3.9.0, run from `WGS/sarek/run_sarek.sh` (see `WGS/README.md`).
 - **Stage 1c** — nf-core/smrnaseq, version pin TBD (open item #19). Single-end: R1 only.
 
 A single command that splits the sheet and launches all three is planned but not
@@ -90,6 +90,49 @@ Key knobs (defaults in `nextflow.config`, full list in `nextflow_schema.json`):
 See `pipeline_architecture.md` §3 `CIRCRNASEQ` for the full design and open
 items #1, #20–24.
 
+### HPV arm, WGS branch (HPV_DETECTION after sarek)
+
+Runs whenever `--sarek_results` is given: VIRUSBreakend on sarek's
+**markduplicates** CRAMs (`<sarek>/csv/markduplicates_no_table.csv`), every
+tumor and normal. Needs:
+
+- `--virusbreakend_db` — the prebuilt VIRUSBreakend database folder
+  (`virusbreakenddb_20210401`, ~55 GB; download once from
+  `https://virusbreakend.s3.us-east-2.amazonaws.com/virusbreakenddb_20210401.tar.gz`
+  and keep it off scratch).
+- the host reference sarek wrote the CRAMs with: `--wgs_fasta`
+  (`Homo_sapiens_assembly38.fasta`, `.fai` + `.dict` beside it) and
+  `--wgs_bwa_index` (folder with its bwa index), **or** `--virusbreakend_host_ref`
+  pointing at the folder `HPV_PREPARE_HOST_REF` built in an earlier run.
+- sarek's `reports/samtools/<id>/<id>.md.cram.stats` and
+  `reports/mosdepth/<id>/<id>.md.mosdepth.summary.txt` (written by default).
+- the samplesheet's `hpv_status` (clinical, patient level) for the WGS-vs-clinical
+  comparison.
+
+HPV-only run (no circRNA references needed):
+
+```bash
+nextflow run . -profile slurm \
+  --samplesheet <master samplesheet> \
+  --sarek_results <stage1b_outdir> \
+  --virusbreakend_db <virusbreakenddb_20210401> \
+  --wgs_fasta <GATK.GRCh38 Homo_sapiens_assembly38.fasta> \
+  --wgs_bwa_index <folder with its bwa index> \
+  --skip_circrnaseq \
+  --outdir <results dir>
+```
+
+Decision rules (defaults from batch1_final, 30/30 patients agree with clinical status):
+- `--hpv_min_copies 1.5` / `--hpv_high_copies 5` — HPV copies per cell (viral depth ÷
+  half the human depth, not purity-adjusted): `none` | `trace` (< 1.5) |
+  `HPV+ (low)` | `HPV+ (high)` (≥ 5). WGS HPV+ = either HPV+ category, called on the tumor.
+- `--hpv_int_min_support 5` / `--hpv_int_min_mapq 30` — integration breakpoints kept,
+  whatever VIRUSBreakend's FILTER says (its PASS kept 8 of 527 calls). Counts are
+  breakpoints, not separate integration sites.
+
+Tumor/normal labels must agree between the samplesheet and sarek's `status`
+column; a disagreement stops the run (nothing is relabelled).
+
 ## Adding a new batch
 
 Add new rows to the master sample sheet (new `batch_id`) rather than creating
@@ -100,6 +143,9 @@ steps actually recompute. See `pipeline_architecture.md` for the rationale.
 ## Implementation status
 
 - `INPUT_CHECK` — built.
+- `HPV_DETECTION` WGS branch (VIRUSBreakend) + `WGS_ADAPTER`'s markduplicates-CRAM
+  ingestion — built (2026-12-08), ported from the batch1_final prototype
+  (`notes/sarek/hpv_detection/`). Not yet run as Nextflow on Alpine. RNA branches stubbed.
 - `CIRCRNASEQ` — subworkflow + module structure built; the bespoke steps
   (`bin/circrna_*.R|py`, `bin/rnaser_efficiency.py`) are scaffolds that exit
   with "not implemented". Runs end to end only under `-stub-run`. Container

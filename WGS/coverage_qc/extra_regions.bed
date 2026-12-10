@@ -1,0 +1,3 @@
+# extra non-CDS regions to include (BED: chrom, 0-based start, end, name, part). hg38.
+# TERT promoter hotspots C228T (chr5:1,295,113) and C250T (chr5:1,295,135); very GC-rich
+chr5	1295000	1295250	TERT_promoter	1

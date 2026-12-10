@@ -9,28 +9,16 @@ Design rationale and open decisions are tracked in `pipeline_architecture.md` (w
 document, not shipped as part of the pipeline itself) and the master analysis question
 list in the accompanying `HNSCC_pipeline_build` planning folder.
 
-## Status
+## Sections
 
-Scaffolding stage — directory structure and config skeletons are in place; subworkflow
-logic is not yet implemented. See `docs/usage.md` for the intended run pattern.
+| Data type | Where | Status |
+|---|---|---|
+| **WGS** (tumor/normal) | [`WGS/`](WGS/README.md) | **Ready to run.** nf-core/sarek + downstream modules (QC, consensus calls, MSI, HPV, OncoKB, HRD, figures). Used for batch 1 (30 pairs, Dec 2026). Self-contained: start at `WGS/README.md`. |
+| Total RNA-seq, smRNA-seq | [`stage1/`](stage1/README.md) | nf-core/rnaseq and smrnaseq launch scripts; in development |
+| circRNA-seq, HPV (Nextflow port), cross-omics integration | `main.nf`, `workflows/`, `subworkflows/`, `modules/` | Nextflow pipeline; in development, not yet run end to end |
 
-## Pipeline architecture, in brief
-
-Four pipeline invocations per batch:
-
-1. **Stage 1a** — [`nf-core/rnaseq`](https://github.com/nf-core/rnaseq) `v3.26.0`, run against
-   the ribo-depleted total RNA-seq samples.
-2. **Stage 1b** — [`nf-core/sarek`](https://github.com/nf-core/sarek) `v3.9.0`, run against
-   the WGS samples.
-3. **Stage 1c** — [`nf-core/smrnaseq`](https://github.com/nf-core/smrnaseq) (version pin TBD),
-   run against the smRNA-seq samples.
-4. **Stage 2** — this pipeline. Takes the Stage 1 output directories plus the master
-   sample sheet, and handles circRNA-seq, HPV detection, and all cross-omics
-   integration/reporting.
-
-None of the Stage 1 pipelines is vendored here — they're run as their own pinned, independent
-invocations. `stage1/` holds the scripts that split the master sample sheet and launch them
-(see `stage1/README.md`). This pipeline consumes their output directories as input parameters.
+The Nextflow pipeline consumes the WGS and RNA output folders as input parameters
+(`--sarek_results` = a WGS batch's sarek output folder).
 
 ## Requirements
 
@@ -38,14 +26,16 @@ invocations. `stage1/` holds the scripts that split the master sample sheet and 
 - Singularity/Apptainer
 - Slurm (see `conf/slurm.config`)
 
-## Quick start
+## Quick start (Nextflow pipeline, in development)
+
+For WGS, follow [`WGS/README.md`](WGS/README.md) instead.
 
 ```bash
 nextflow run . \
   -profile slurm \
   --samplesheet /path/to/master_samplesheet.csv \
   --rnaseq_results /path/to/stage1a_nf-core-rnaseq/results \
-  --sarek_results /path/to/stage1b_nf-core-sarek/results \
+  --sarek_results /scratch/alpine/$USER/HNSCC_analysis/1_WGS/<batch> \
   --smrnaseq_results /path/to/stage1c_nf-core-smrnaseq/results \
   --outdir /path/to/results
 ```

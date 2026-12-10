@@ -1,0 +1,16 @@
+{
+  "_about": "QC thresholds used by qc_flags.py. All percentages are in percent (0-100). A rule can be split by sample type with 'tumor'/'normal' keys. Values are starting points set from batch 1 (2026-11) and should be re-tuned as more batches arrive.",
+
+  "mean_coverage":        {"warn_below": 20, "fail_below": 10,
+                           "_note": "Picard CollectWgsMetrics MEAN_COVERAGE (x): autosomes, MAPQ>=20, BQ>=20, duplicates removed; same for tumor and normal. Median and PCT_xX are reported, not graded (tumor copy-number changes pull the median down)"},
+  "gc_dropout":           {"warn_above": 6, "fail_above": 9, "_note": "Picard GC_DROPOUT; batch 1 median ~4"},
+  "at_dropout":           {"warn_above": 4, "fail_above": 8, "_note": "Picard AT_DROPOUT"},
+  "pair_dropout_gap":     {"warn_above": 5, "_note": "largest tumor-vs-normal difference in GC_DROPOUT or AT_DROPOUT; mismatched bias makes copy-number profiles noisy"},
+  "duplication":          {"warn_above": 25, "fail_above": 40, "_note": "% duplicate reads (MarkDuplicates PERCENT_DUPLICATION)"},
+  "pct_aligned":          {"warn_below": 95, "fail_below": 90, "_note": "% of reads aligned (Picard PCT_PF_READS_ALIGNED, PAIR)"},
+  "pct_chimeras":         {"warn_above": 10, "_note": "% chimeric pairs (Picard PCT_CHIMERAS: mates on different chromosomes or >100 kb apart). Warn only: mainly affects SV calls. Batch 1 range 4-45%"},
+  "pair_relatedness":     {"warn_below": 0.8, "fail_below": 0.6, "_note": "somalier relatedness between a tumor and its normal (same person ~1)"},
+  "unrelated_relatedness":{"warn_above": 0.3, "fail_above": 0.5, "_note": "highest somalier relatedness to any sample from another patient. Batch 1 unrelated pairs scatter from -0.38 to 0.37 (noisy genotypes); a swap or duplicate is >0.8, first-degree relatives ~0.5"},
+  "contamination":        {"warn_above": 2, "fail_above": 5, "_note": "% DNA from another person, GATK CalculateContamination on every sample (tumors with their matched normal). somalier CHARR is shown but not graded"},
+  "purity":               {"warn_above": 0.99, "_note": "ASCAT purity (tumors). 1.0 usually means ASCAT did not find a real fit, not a pure tumor"}
+}

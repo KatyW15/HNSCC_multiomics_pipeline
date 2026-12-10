@@ -2,7 +2,8 @@
 # Run ONE Stage 1 nf-core pipeline. Used directly for single-pipeline tests; the
 # master launcher (not written yet) will call this once per pipeline.
 #
-#   usage: run_pipeline.sh <sarek|rnaseq|smrnaseq> <samplesheet.csv> <run_label>
+#   usage: run_pipeline.sh <rnaseq|smrnaseq> <samplesheet.csv> <run_label>
+#   (WGS / nf-core/sarek is no longer run from here: see WGS/README.md)
 #   e.g.:  run_pipeline.sh rnaseq samplesheets/test/rnaseq_samplesheet.csv test
 #
 # <run_label> keeps test and real runs apart (e.g. "test", "cohort"). Reuse the same
@@ -12,7 +13,7 @@
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
-    echo "usage: $0 <sarek|rnaseq|smrnaseq> <samplesheet.csv> <run_label>" >&2
+    echo "usage: $0 <rnaseq|smrnaseq> <samplesheet.csv> <run_label>" >&2
     exit 1
 fi
 PIPELINE=$1
@@ -23,7 +24,7 @@ STAGE1_DIR=$(cd "$(dirname "$0")" && pwd)
 source "$STAGE1_DIR/env/alpine_env.sh"
 
 case "$PIPELINE" in
-    sarek)    VERSION=3.9.0;  RESULTS_NAME=1_WGS ;;
+    sarek)    echo "WGS (sarek) moved to WGS/: see WGS/README.md and WGS/sarek/run_sarek.sh" >&2; exit 1 ;;
     rnaseq)   VERSION=3.26.0; RESULTS_NAME=2_totalRNAseq ;;
     smrnaseq) VERSION=TODO;   RESULTS_NAME=4_smRNAseq ;;   # open item #19
     *) echo "unknown pipeline: $PIPELINE" >&2; exit 1 ;;

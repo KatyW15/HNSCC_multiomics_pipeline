@@ -1,0 +1,42 @@
+gene	role	alteration	hpv_group	pathway	tier	freq_note	notes
+TP53	TSG	mut	HPV-	p53 / cell cycle	1	72% all TCGA (~85% HPV-; rare HPV+)	near-universal in HPV- smokers; HPV+ inactivate p53 via E6 instead
+CDKN2A	TSG	mut;homdel	HPV-	cell cycle (p16/RB)	1	22% mut all TCGA; ~55% HPV- incl. 9p21 deletion	9p21 deletion is often the dominant event - check CN as well as mutations
+FAT1	TSG	mut;del	HPV-	Hippo / Wnt	1	23% all TCGA	converges with AJUBA/NOTCH1 on beta-catenin; large gene, truncating calls matter most
+PIK3CA	oncogene	mut;amp	both (higher HPV+)	PI3K/AKT	1	21% mut all TCGA; altered ~56% HPV+ vs ~34% HPV-	HPV+ = helical hotspots E542K/E545K (APOBEC TCW context); also 3q26 gain
+NOTCH1	TSG	mut	both	NOTCH / differentiation	1	19% all TCGA	tumor suppressor in squamous epithelium (inactivating, not the leukemia gain-of-function pattern)
+KMT2D	TSG	mut	both	chromatin	1	18% all TCGA; top gene in HPV+ OPSCC (14%)	large gene; prefer truncating calls
+NSD1	TSG	mut;del	HPV-	chromatin (H3K36)	2	~10%	defines hypomethylated subtype; larynx enriched
+CASP8	TSG	mut	HPV- (oral cavity)	apoptosis	2	~9%	co-occurs with HRAS in TP53-wildtype oral cavity tumors with better outcome
+HRAS	oncogene	mut	HPV- (oral cavity)	RAS/MAPK	2	~4-5%	hotspots G12/G13/Q61; tipifarnib target
+AJUBA	TSG	mut	HPV-	Hippo / Wnt	2	~6%
+ZNF750	TSG	mut	HPV-	squamous differentiation	2	~5%
+NFE2L2	oncogene	mut	HPV-	oxidative stress	2	~6%	hotspots in DLG/ETGE motifs; with KEAP1/CUL3 loss
+KEAP1	TSG	mut	HPV-	oxidative stress	3	~4%
+CUL3	TSG	mut;del	HPV-	oxidative stress	3	~4%
+TGFBR2	TSG	mut	HPV-	TGF-beta	2	~5%
+FBXW7	TSG	mut	both	ubiquitin ligase / NOTCH	2	~5%
+EP300	TSG	mut	HPV+	chromatin	2	~7% (more HPV+)
+CREBBP	TSG	mut	both	chromatin	3	~5%
+ARID1A	TSG	mut	both	chromatin (SWI/SNF)	3	~5%
+KMT2C	TSG	mut	both	chromatin	3	~5%	large gene; noisy
+PTEN	TSG	mut;del	HPV+	PI3K/AKT	2	~5% (more HPV+)
+TRAF3	TSG	mut;homdel	HPV+	NF-kB	1	HPV+: ~14% deletion + 8% truncating (TCGA, n=36)	loss associated with episomal (non-integrated) HPV
+CYLD	TSG	mut;del	HPV+	NF-kB	2	HPV+ ~10-30% depending on cohort	CYLD-mutant HPV+ tumors have low TMB, fewer PIK3CA alterations
+RB1	TSG	mut;del	HPV+	cell cycle	3	rare	E7 degrades RB in HPV+, so mutations are uncommon
+FGFR3	oncogene	mut;fusion	HPV+	RTK	3	~2-5%	FGFR3-TACC3 fusions in HPV+ (look in Manta)
+HLA-A	TSG	mut;del	both	antigen presentation	3	~4%	short reads map poorly to HLA - verify calls
+HLA-B	TSG	mut;del	both	antigen presentation	3	~4%	short reads map poorly to HLA - verify calls
+B2M	TSG	mut;del	both	antigen presentation	3	~2%
+RAC1	oncogene	mut	HPV-	RHO GTPase	3	~3%	A159V hotspot
+CCND1	oncogene	amp	HPV-	cell cycle	1	~25-30% amp HPV- (11q13)	11q13 amplicon with FADD, CTTN, ANO1; rare in HPV+
+FADD	oncogene	amp	HPV-	apoptosis / 11q13 amplicon	2	co-amplified with CCND1
+EGFR	oncogene	amp;mut	HPV-	RTK	1	~10-15% amp HPV-; ~0% HPV+	cetuximab target; rarely mutated
+ERBB2	oncogene	amp	both	RTK	3	~3-5%
+FGFR1	oncogene	amp	HPV-	RTK	3	~10% (8p11)
+MYC	oncogene	amp	both	transcription	2	~10-15% (8q24)
+CDK6	oncogene	amp	HPV-	cell cycle	3	~5%
+SOX2	oncogene	amp	both	squamous lineage (3q26)	2	3q gain very common	3q26-28 gain carries SOX2, TP63, PIK3CA
+TP63	oncogene	amp	both	squamous lineage (3q28)	2	3q gain very common
+YAP1	oncogene	amp	HPV-	Hippo (11q22)	3	~5%	11q22 amplicon with BIRC2/BIRC3
+BIRC2	oncogene	amp	HPV-	apoptosis (11q22)	3	~5%
+E2F1	oncogene	amp	HPV+	cell cycle (20q11)	3	HPV+ ~19% amp	TCGA HPV+-specific event

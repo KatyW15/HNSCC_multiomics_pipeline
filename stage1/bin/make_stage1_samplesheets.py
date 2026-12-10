@@ -7,10 +7,11 @@
 
 circrnaseq rows are ignored here (they belong to Stage 2).
 
+The sarek sheet's sex column is copied from the master sheet's sex column.
+
 Example:
     python3 make_stage1_samplesheets.py \\
         --master master_samplesheet.csv \\
-        --sex-lookup stage1_sarek_samplesheet_with_sex.csv \\
         --patients PATIENT \\
         --outdir samplesheets/test
 """
@@ -49,8 +50,8 @@ def parse_args():
     parser.add_argument("--batch", nargs="+", help="only keep these batch_id values")
     parser.add_argument("--patients", nargs="+", help="only keep these patient_id values (for tests)")
     parser.add_argument("--sex-lookup",
-                        help="CSV with 'patient' and 'sex' columns, used when the master "
-                             "sheet has no sex column (e.g. stage1_sarek_samplesheet_with_sex.csv)")
+                        help="CSV with 'patient' and 'sex' columns, used only where the master "
+                             "sheet's sex is blank or missing; a disagreement is an error")
     parser.add_argument("--strandedness", default="auto",
                         help="nf-core/rnaseq strandedness for every sample (default: auto)")
     parser.add_argument("--check-files", action="store_true",
@@ -136,7 +137,13 @@ def main():
         patients[modality].add(row["patient_id"])
         if modality == "wgs":
             patient = row["patient_id"]
-            sex = row.get("sex") or sex_lookup.get(patient, "")
+            # The master sheet's sex column wins; --sex-lookup only fills blanks.
+            sex = (row.get("sex") or "").strip()
+            looked_up = sex_lookup.get(patient, "")
+            if sex and looked_up and sex != looked_up:
+                errors.append("%s: master sheet sex '%s' disagrees with --sex-lookup '%s'"
+                              % (row["sample_id"], sex, looked_up))
+            sex = sex or looked_up
             if sex not in VALID_SEX:
                 errors.append("%s: sex must be XX, XY or NA, got '%s' "
                               "(ASCAT/Control-FREEC need it)" % (row["sample_id"], sex))

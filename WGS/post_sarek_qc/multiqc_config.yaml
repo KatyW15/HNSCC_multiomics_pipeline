@@ -1,0 +1,76 @@
+# MultiQC settings for the tumor/normal WGS QC report (used by post_sarek_qc.sbatch; written for MultiQC 1.35,
+# the version in sarek 3.9's container).
+subtitle: "Tumor/normal WGS QC: verdict, coverage, GC bias, mapping, identity and contamination"
+intro_text: >-
+  Start with the QC verdict table (pass / warn / fail per sample, with the reasons), then the QC metrics
+  table for the values. The tool sections below hold the plots: Picard (GC bias, coverage, alignment,
+  insert size, duplicates), mosdepth (coverage per chromosome), samtools and somalier (sample identity).
+show_analysis_paths: false
+
+# one name per sample across tools: strip sarek/Picard suffixes from file names...
+extra_fn_clean_exts:
+  - ".recal"
+  - ".md"
+  - ".gc_bias"
+  - ".wgs_metrics"
+  - ".alignment_summary_metrics"
+  - ".insert_size_metrics"
+# ...and somalier's CRAM SM tag "<patient>_<sample>" -> "<sample>"
+sample_names_replace_regex: true
+sample_names_replace:
+  '^([^_]+)_(\1_.+)$': '\2'
+
+# sarek reports both the markduplicates CRAM (.md) and the recalibrated CRAM (.recal):
+# - samtools stats: keep .md. sarek's ApplyBQSR runs per genomic interval, so reads with no position
+#   (both mates unmapped) are not in the recalibrated CRAM, and its stats under-report unmapped reads.
+# - mosdepth: keep .recal (coverage is the same; avoids duplicate rows).
+fn_ignore_files:
+  - "*.recal.cram.stats"
+  - "*.md.mosdepth.*"
+fn_ignore_dirs:
+  - "*multiqc_data"
+  - "extracted"
+  - "ref"
+
+# Picard: name samples by file (<sample>.wgs_metrics), not by the CRAM path recorded inside it
+use_filename_as_sample_name: [picard]
+picard_config:
+  general_stats_target_coverage: [1, 5, 10, 15, 20, 25, 30]
+  insertsize_xmax: 2000             # insert size plot x-axis stops at 2 kb
+
+# same 2 kb limit for samtools' insert size plot
+custom_plot_config:
+  samtools_insert_size:
+    xmax: 2000
+
+# Coverage numbers come from Picard only (MAPQ>=20, BQ>=20, overlapping mates counted once: close to what the
+# variant callers use). mosdepth (no such filters, reads ~1-3x higher) is kept only for the per-chromosome
+# plot, which Picard does not make, and the X/Y plot; its table columns and cumulative plot are dropped.
+mosdepth_config:
+  include_contigs: ["chr*"]
+  exclude_contigs: ["*_*", "chrM", "chrEBV"]   # drop alt / random / chrUn / decoy contigs
+  general_stats_coverage: []
+table_columns_visible:
+  mosdepth: false
+remove_sections:
+  - mosdepth-cumcoverage-dist
+section_comments:
+  mosdepth: "Per-chromosome shape only. The coverage values used for QC are Picard's (QC metrics table, Picard WGS metrics)."
+
+# custom-content tables from qc_flags.py at the top of the report
+report_section_order:
+  qc_verdict:
+    order: 1000
+  qc_metrics:
+    order: 990
+  qc_thresholds:
+    order: 980
+
+table_cond_formatting_rules:
+  all_columns:
+    pass:
+      - s_eq: "pass"
+    warn:
+      - s_eq: "warn"
+    fail:
+      - s_eq: "fail"

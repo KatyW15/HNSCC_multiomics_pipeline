@@ -3,8 +3,20 @@
 Placeholder — expand as each subworkflow is implemented and its outputs
 stabilize. Intended structure (see `pipeline_architecture.md` §4):
 
+Results are organised as **main** and **supplemental** tables across all
+modules: each module writes its one headline table to `tables/main/` and its
+supporting tables to `tables/supplemental/`, named `<module>_<content>.csv`;
+working/intermediate files stay under the module's own folder.
+
 ```
 results/
+├── tables/
+│   ├── main/
+│   │   └── hpv_by_patient.csv          # HPV: clinical vs WGS call, category, type, integrations,
+│   │                                   #      normal, other viruses (one row per patient)
+│   └── supplemental/
+│       ├── hpv_by_sample.csv           # HPV: one row per CRAM, with notes
+│       └── hpv_other_viruses.csv       # non-HPV viruses + evidence for manual review
 ├── multiqc/
 ├── rnaseq/{alignments,quant,differential_expression}/
 ├── circrnaseq/
@@ -16,7 +28,11 @@ results/
 │   ├── quantification/          # circRNA_bsj / circRNA_cpm matrices, linear ratio
 │   ├── differential_expression/ # paired DESeq2 tables
 │   └── qc/                      # rnase_r_efficiency.tsv (+ MultiQC section)
-├── hpv/{linear_quant,circrna}/
+├── hpv/
+│   ├── wgs/virusbreakend/<sample>/  # <sample>.virusbreakend.vcf + .summary.tsv
+│   ├── wgs/cohort/                  # hpv_summary, hpv_integrations(_all), all_viruses .tsv
+│   │                                #   (hpv_summary + hpv_integrations: wgs_figures.R hpv= input)
+│   └── {linear_quant,circrna}/      # RNA branches (TODO)
 ├── smrnaseq/differential_expression/
 ├── wgs/{somatic_variants,cnv,sv,coverage_qc}/
 ├── integration/

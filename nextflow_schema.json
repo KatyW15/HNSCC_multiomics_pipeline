@@ -8,7 +8,10 @@
     "input_output_options": {
       "title": "Input/output options",
       "type": "object",
-      "required": ["samplesheet", "outdir"],
+      "required": [
+        "samplesheet",
+        "outdir"
+      ],
       "properties": {
         "samplesheet": {
           "type": "string",
@@ -139,13 +142,74 @@
           "type": "number",
           "default": 0.25,
           "description": "Low-count prefilter: fraction of samples in at least one tissue group in which a circRNA must be detected to be tested (decision 19)."
+        },
+        "skip_circrnaseq": {
+          "type": "boolean",
+          "default": false,
+          "description": "Skip the circRNA arm (run the other arms without the circRNA references)."
+        }
+      }
+    },
+    "hpv_wgs_options": {
+      "title": "HPV detection, WGS branch (VIRUSBreakend)",
+      "type": "object",
+      "description": "Runs when --sarek_results is given: VIRUSBreakend on every tumor and normal markduplicates CRAM.",
+      "properties": {
+        "virusbreakend_db": {
+          "type": "string",
+          "format": "directory-path",
+          "description": "VIRUSBreakend database folder (virusbreakenddb_20210401, ~55 GB). Required for the WGS HPV branch."
+        },
+        "virusbreakend_host_ref": {
+          "type": "string",
+          "format": "directory-path",
+          "description": "Host reference folder prepared by HPV_PREPARE_HOST_REF in an earlier run (skips that step)."
+        },
+        "wgs_fasta": {
+          "type": "string",
+          "format": "file-path",
+          "description": "GATK GRCh38 fasta the sarek CRAMs were written with (Homo_sapiens_assembly38.fasta; .fai and .dict beside it). Needed unless --virusbreakend_host_ref is given."
+        },
+        "wgs_bwa_index": {
+          "type": "string",
+          "format": "directory-path",
+          "description": "Folder with a bwa index of --wgs_fasta (iGenomes BWAIndex). Built (~1.5 h) if absent."
+        },
+        "hpv_min_copies": {
+          "type": "number",
+          "default": 1.5,
+          "description": "Tumor HPV copies per cell at or above which WGS calls HPV+ (category HPV+ (low)); below is 'trace'."
+        },
+        "hpv_high_copies": {
+          "type": "number",
+          "default": 5,
+          "description": "HPV copies per cell at or above which the category is HPV+ (high)."
+        },
+        "hpv_int_min_support": {
+          "type": "integer",
+          "default": 5,
+          "description": "Integration breakpoints kept: at least this many supporting fragments."
+        },
+        "hpv_int_min_mapq": {
+          "type": "integer",
+          "default": 30,
+          "description": "Integration breakpoints kept: host-side mapping quality at least this (any VIRUSBreakend FILTER)."
         }
       }
     }
   },
   "allOf": [
-    { "$ref": "#/definitions/input_output_options" },
-    { "$ref": "#/definitions/reference_options" },
-    { "$ref": "#/definitions/circrna_options" }
+    {
+      "$ref": "#/definitions/input_output_options"
+    },
+    {
+      "$ref": "#/definitions/reference_options"
+    },
+    {
+      "$ref": "#/definitions/circrna_options"
+    },
+    {
+      "$ref": "#/definitions/hpv_wgs_options"
+    }
   ]
 }

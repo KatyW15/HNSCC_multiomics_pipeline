@@ -1,9 +1,10 @@
 # nf-core/rnaseq 3.26.0 (Stage 1a, ribo-depleted total RNA-seq). Passed with -params-file.
-# input / outdir are set per run by run_rnaseq.sh, not here.
+# input / outdir are set per run by run_pipeline.sh, not here.
 
-# Reference: hg38 + GENCODE v50 from download_references.sh.
-fasta: TODO   # .../hg38/GRCh38.primary_assembly.genome.fa
-gtf: TODO     # .../gencode/gencode.v50.annotation.gtf
+# Reference: hg38 + GENCODE v50 from download_references.sh. YAML doesn't expand
+# $USER, so the user dir is written out.
+fasta: /projects/kwalsh3@xsede.org/HNSCC_analysis/reference_genomes/hg38/GRCh38.primary_assembly.genome.fa
+gtf: /projects/kwalsh3@xsede.org/HNSCC_analysis/reference_genomes/gencode/gencode.v50.annotation.gtf
 gencode: true
 
 aligner: star_salmon
@@ -16,5 +17,8 @@ save_reference: true
 
 # STAR chimeric output for circRNA co-validation. Must match star_chimeric_args in
 # HNSCC_multiomics_pipeline/nextflow.config (open item #23).
+# rnaseq 3.26.0 dedups these against its own STAR defaults (user value wins), so a
+# shared flag can't trigger STAR's "duplicate parameter" error.
 extra_star_align_args: "--chimSegmentMin 12 --chimJunctionOverhangMin 12 --chimScoreMin 1 --chimScoreDropMax 20 --chimScoreSeparation 10 --chimOutType Junctions"
-# TODO: after the test, check Chimeric.out.junction is published (open item #10)
+# STAR writes Chimeric.out.junction but 3.26.0 doesn't publish it (open item #10);
+# conf/rnaseq.config adds the publishDir rule -> <outdir>/star_salmon/chimeric/
