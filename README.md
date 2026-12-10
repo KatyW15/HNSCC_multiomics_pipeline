@@ -5,9 +5,13 @@ Nextflow (DSL2) pipeline for multi-omics profiling of paired tumor/normal HNSCC 
 and HPV-status-stratified analysis. Built for reproducible, incremental batch processing
 as new patient cohorts are collected.
 
-Design rationale and open decisions are tracked in `pipeline_architecture.md` (workshop
-document, not shipped as part of the pipeline itself) and the master analysis question
-list in the accompanying `HNSCC_pipeline_build` planning folder.
+Pipeline is designed to run on Alpine (CU's SLURM controlled HPC).
+
+Current status: 
+  12/10/2026 
+  WGS pipeline has been designed, tested, and is ready for use. 
+  CircRNA pipeline is partially complete. It runs ciri2 and ciriQuant but does not yet have 2 additional circRNA detection tools built in as planned. 
+  Total RNA-seq and smRNA-seq have placeholders for planned nf-core pipelines, untested.
 
 ## Sections
 
