@@ -39,15 +39,19 @@ overrides it takes. Read the header before you change a setting.
 
 ## 0. One-time setup
 
-1. **Alpine account** with access to the `amc-general` allocation. Your folders:
+This is specifically for setup on a CU Alpine account. To run elsewhere will require modification.  
+
+Prerequisites:  
+
+**Alpine account** with access to the `amc-general` allocation. Your folders:
    - `/projects/$USER`: 250 GB, backed up. Software, containers and launch folders go here.
-   - `/scratch/alpine/$USER`: large but **purged after 90 days without access**. Runs and results go here.
-2. **Get the code** onto Alpine:
+   - `/scratch/alpine/$USER`: large but **purged after 90 days without access**. Runs and results go here.<br/>
+1. **Copy the code** onto Alpine:
    ```bash
    cd /projects/$USER && git clone https://github.com/KatyW15/HNSCC_multiomics_pipeline.git
    cd HNSCC_multiomics_pipeline/WGS
    ```
-3. **Manta config.** Check that `sarek/conf/manta_minEdgeObs4.ini` exists. The launcher installs it, together
+2. **Manta config.** Check that `sarek/conf/manta_minEdgeObs4.ini` exists. The launcher installs it, together
    with `sarek/conf/sitecustomize.py`, into `/projects/$USER/software/py_sitecustomize`. If the file is missing,
    rebuild it from the Manta container that sarek pulled. It is Manta's default config with one line changed:
    ```bash
@@ -55,10 +59,10 @@ overrides it takes. Read the header before you change a setting.
    singularity exec "$IMG" bash -c 'cat "$(dirname "$(readlink -f "$(command -v configManta.py)")")/configManta.py.ini"' \
      | sed 's/^minEdgeObservations *=.*/minEdgeObservations = 4/' > sarek/conf/manta_minEdgeObs4.ini
    ```
-4. **OncoKB token.** Register at <https://www.oncokb.org/account/register> (an academic license is free). Then put
+3. **OncoKB token.** Register at <https://www.oncokb.org/account/register> (an academic license is free). Then put
    the API token in `~/.oncokb_token` and run `chmod 600 ~/.oncokb_token`. Tokens expire; renew the token on the
    website when that happens.
-5. **Downstream software** (about 2 h; needs internet, which compute nodes have):
+4. **install downstream software** (about 2 h; needs internet, which compute nodes have):
    ```bash
    sbatch Alpine_setup_postSarek/Alpine_setup_postSarek.sh
    MODE=check bash Alpine_setup_postSarek/Alpine_setup_postSarek.sh       # status of every module
@@ -74,7 +78,7 @@ overrides it takes. Read the header before you change a setting.
 
    Two modules download their own large files on first use:
    - **HPV detection:** the VIRUSBreakend database, ~54 GB, into `/scratch/alpine/$USER/software/virusbreakend`.
-     Because of the scratch purge, keep a copy on PetaLibrary and pass it with `DB=`.
+     Because of the scratch purge, keep a copy on projects or PetaLibrary and pass it with `DB=`. Or re-download on scratch after 90-day purge.
    - **QC:** the somalier sites file.
 
 **Alpine notes**
@@ -83,6 +87,7 @@ overrides it takes. Read the header before you change a setting.
 - **Lists in `--export`:** `sbatch --export=ALL,VAR=value` splits at every comma. So list values in these
   scripts use `:` (for example `PAIRS=a:b`).
 - **Array jobs:** they run all tasks at once on cpu-normal; no `%N` throttle is needed.
+- Output logs are written to the folder where the job was submitted (usually scripts). To organize logs, submit sbatch scripts from their sub-folders.
 
 ---
 
