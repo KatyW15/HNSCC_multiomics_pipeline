@@ -4,12 +4,13 @@ This folder runs the whole-genome sequencing (WGS) analysis for the HNSCC projec
 and figures in the WGS report. Each part runs on its own, without the rest of this repository. Batch 1
 (30 patients, 60 libraries, ~25x) was analysed this way in Nov–Dec 2026; this README shows how to run a new batch.
 
-There are two parts:
+There are two parts, and one command for each:
 
 1. **nf-core/sarek 3.9.0**: alignment, somatic variant calling (Mutect2, Strelka2, MuSE), structural variants (Manta),
-   copy number (ASCAT, CNVkit, Control-FREEC) and VEP annotation. One launcher, `sarek/run_sarek.sh`.
-2. **Downstream modules**: one folder each, one `sbatch` command each. They read sarek's output folder and never
-   rerun sarek.
+   copy number (ASCAT, CNVkit, Control-FREEC) and VEP annotation. Command: `sarek/run_sarek.sh` (section 2).
+2. **Downstream modules**: QC, tumor/normal check, coverage, consensus calls, MSI, HPV, TP53, OncoKB, HRD. Command:
+   `run_downstream.sh` (section 3). It submits every module with the right Slurm dependencies. The modules read
+   sarek's output folder and never rerun sarek. Each one is in its own folder and can also be run alone.
 
 Everything runs on CU Research Computing's **Alpine** cluster (Slurm + Singularity), billed to the lab allocation
 `amc-general`. The figures are drawn at the end, either on your own computer or on Alpine.
@@ -17,6 +18,7 @@ Everything runs on CU Research Computing's **Alpine** cluster (Slurm + Singulari
 ```
 WGS/
 ├── sarek/                     1. sarek launcher, samplesheet builder, Alpine configs
+├── run_downstream.sh          2. submits every downstream module below, in order
 ├── Alpine_setup_postSarek/    one-time software setup for the downstream modules (+ shared hnscc_env.sh)
 ├── post_sarek_qc/             QC report: Picard metrics, somalier identity/sex/contamination, MultiQC
 ├── tn_check/                  checks which sample of each pair is really the tumor (allelic imbalance)
@@ -46,11 +48,28 @@ Prerequisites:
 **Alpine account** with access to the `amc-general` allocation. Your folders:
    - `/projects/$USER`: 250 GB, backed up. Software, containers and launch folders go here.
    - `/scratch/alpine/$USER`: large but **purged after 90 days without access**. Runs and results go here.<br/>
-1. **Copy the code** onto Alpine:
-   ```bash
-   cd /projects/$USER && git clone https://github.com/KatyW15/HNSCC_multiomics_pipeline.git
-   cd HNSCC_multiomics_pipeline/WGS
-   ```
+1. **Copy the code** onto Alpine. Only this `WGS/` folder is needed, not the rest of the repository. Either way
+   below puts it at `/projects/$USER/HNSCC_multiomics_pipeline/WGS`, the path used in the rest of this README. If
+   the repository has moved (for example to a lab GitHub account), change the URL.
+   - **With git** (recommended: `git pull` gets later fixes). This downloads only `WGS/`:
+     ```bash
+     cd /projects/$USER
+     git clone --filter=blob:none --no-checkout https://github.com/KatyW15/HNSCC_multiomics_pipeline.git
+     cd HNSCC_multiomics_pipeline
+     git sparse-checkout set --no-cone /WGS/
+     git checkout main
+     cd WGS
+     ```
+   - **Without git** (a one-time copy):
+     ```bash
+     mkdir -p /projects/$USER/HNSCC_multiomics_pipeline && cd /projects/$USER/HNSCC_multiomics_pipeline
+     curl -sL https://github.com/KatyW15/HNSCC_multiomics_pipeline/archive/refs/heads/main.tar.gz \
+       | tar xz --strip-components=1 HNSCC_multiomics_pipeline-main/WGS
+     cd WGS
+     ```
+
+   Keep the folder layout as it is: the modules find each other's files through it (for example
+   `../Alpine_setup_postSarek/hnscc_env.sh`).
 2. **Manta config.** Check that `sarek/conf/manta_minEdgeObs4.ini` exists. The launcher installs it, together
    with `sarek/conf/sitecustomize.py`, into `/projects/$USER/software/py_sitecustomize`. If the file is missing,
    rebuild it from the Manta container that sarek pulled. It is Manta's default config with one line changed:
@@ -173,20 +192,51 @@ and its indexes from it. After that, delete it: it holds several TB.
 
 ## 3. Downstream modules
 
-Set the batch once per shell. `sbatch` passes your environment to the job, so every script below picks it up:
+When sarek has finished, submit all the modules with one command, from a login node:
+
+```bash
+cd /projects/$USER/HNSCC_multiomics_pipeline/WGS
+BATCH=/scratch/alpine/$USER/HNSCC_analysis/1_WGS/batch2 \
+CLINICAL=/path/to/master_samplesheet.csv \
+  bash run_downstream.sh
+```
+
+- It returns in seconds. The jobs then run on their own and you can log off. The QC report (~12 h) and HPV take
+  the longest; times for each module are in the table below.
+- **Before submitting, it checks** that sarek finished (`multiqc/multiqc_report.html` exists), that the sarek work
+  dir is still there, that `CLINICAL` has `patient_id` and `sex` columns, and that the OncoKB token exists.
+- It prints every job ID and saves them to `$BATCH/downstream_jobs_<date>.tsv`. Follow them with `squeue -u $USER`.
+- **Options:**
+  - `DRY_RUN=1`: show what would be submitted, without submitting.
+  - `SKIP=hpv_detection:msisensorpro`: leave those modules out (for example, ones that already finished).
+  - `FORCE=1`: submit even if sarek does not look finished.
+- **If a module fails**, the jobs waiting for it stay pending with the reason `DependencyNeverSatisfied`. Cancel
+  them (`scancel <id>`), fix the problem, then rerun with the finished modules in `SKIP=`, or submit the rest by hand
+  as below.
+- Not included: `ascat_refit` (an optional diagnostic) and the figures (drawn after download, see "Figures and
+  tables").
+
+Each module writes into `$BATCH/<module>/` and its log into its own folder here. The modules that make something to
+download also put a `.tgz` in `/scratch/alpine/$USER/transfer/`. When the jobs finish, go through the "Check when
+done" column of the table below.
+
+### Running one module by hand
+
+To rerun one module, or to test on a few samples, submit its script yourself. Set the batch once per shell
+(`sbatch` passes your environment to the job), and **submit each script from its own folder**, because some modules
+copy their helper files from the folder you submitted from:
 
 ```bash
 export BATCH=/scratch/alpine/$USER/HNSCC_analysis/1_WGS/batch2
 cd /projects/$USER/HNSCC_multiomics_pipeline/WGS
+(cd consensus_calls && sbatch consensus_calls.sbatch)
 ```
 
-**Submit each script from its own folder:** `(cd <module> && sbatch <script>)`. Some modules copy their helper
-files from the folder you submitted from.
-
-A module that has more than one step submits its later steps itself. Each module writes into `$BATCH/<module>/`.
-The modules that make something to download also put a `.tgz` in `/scratch/alpine/$USER/transfer/`.
+A module that has more than one step submits its later steps itself.
 
 ### Order
+
+`run_downstream.sh` follows this order. By hand, wait for each arrow.
 
 ```
 sarek ─┬─ post_sarek_qc ── tn_check

@@ -13,6 +13,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   OncoKB, CHORD, ASCAT refit) with one README runbook. Scripts now require `BATCH=` (no batch-1 default);
   OncoKB picks up coverage_qc / tp53_check output; the HPV results table reads clinical status from the
   master samplesheet; consensus calls find MuSE inside the batch folder.
+- `WGS/run_downstream.sh`: submits every downstream module for a finished sarek batch with one command
+  (Slurm dependencies, pre-flight checks, `SKIP=` / `DRY_RUN=`). WGS README: download only `WGS/` (sparse checkout
+  or tarball). Main README: how to run WGS and circRNA (separate repository) instead of the non-functional
+  Nextflow quick start.
 
 ### Changed
 - WGS no longer runs from `stage1/` (`conf/sarek.config`, `params/sarek.yaml` removed; `run_pipeline.sh sarek`
