@@ -37,9 +37,7 @@ overrides it takes. Read the header before you change a setting.
 
 ---
 
-## 0. One-time setup (per person)
-
-You only do this once.
+## 0. One-time setup
 
 1. **Alpine account** with access to the `amc-general` allocation. Your folders:
    - `/projects/$USER`: 250 GB, backed up. Software, containers and launch folders go here.
