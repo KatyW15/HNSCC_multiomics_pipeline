@@ -170,6 +170,9 @@ NAME=batch2 SHEET=/projects/$USER/HNSCC_analysis/samplesheets/batch2_sarek.csv \
   - MuSE converts every CRAM to BAM in the work dir, which costs about 50–60 GB per sample.
   - Batch 1 ran MuSE as a second, separate sarek run (`--step variant_calling`) from its CRAMs. Having it in the
     main run is the intended setup, but it has not been run that way yet.
+  - Batch 1's MuSE output was afterwards moved into the batch folder (`batch1_final/variant_calling/muse` and
+    `annotation/muse`), so batch 1 has the same layout as a future batch. The rest of that run (its MultiQC,
+    pipeline_info, reports, and sarek's one-pair MSI result) is kept in `batch1_final/muse_run/`.
 - **MSIsensor-pro is left out of sarek on purpose.** With a custom microsatellite list, sarek 3.9.0 ran it for
   only one of 30 pairs, so MSI runs as its own module below.
 - **How long it takes:** batch 1 took several days of compute. Most delays were queueing or cluster problems.

@@ -5,7 +5,7 @@
 # except the "tissue" column of the final tables. Submit from this folder:
 #
 #   sbatch hpv_detection.sbatch                                   # needs BATCH (export BATCH=<sarek outdir> first)
-#   sbatch --export=ALL,SAMPLES=PATIENT_tumor_wgs:PATIENT_tumor_wgs hpv_detection.sbatch   # quick test on a subset
+#   sbatch --export=ALL,SAMPLES=<patient1>_tumor_wgs:<patient2>_tumor_wgs hpv_detection.sbatch   # quick test on a subset
 #   sbatch --export=ALL,STEP=merge hpv_detection.sbatch           # rebuild only the cohort tables
 # Pass variables with --export=ALL,VAR=value (as in ascat_refit.sbatch). Separate list items with ':' -- sbatch
 # splits --export at every comma, so SAMPLES=a,b would arrive as SAMPLES=a (seen 2026-12-04).
@@ -86,7 +86,7 @@ BCSHIM=$SOFTWARE/virusbreakend/bin
 export SINGULARITYENV_PREPEND_PATH=$BCSHIM APPTAINERENV_PREPEND_PATH=$BCSHIM
 gx() { singularity exec "${BINDS[@]}" "$GRIDSS_IMG" "$@"; }
 # virusbreakend's early exits when no virus is good enough to analyse (grep -E): no virus with >= 50 reads, or
-# none whose reads cover >= 10% of its genome (PATIENT_normal, 2026-12-07)
+# none whose reads cover >= 10% of its genome (one batch-1 normal, 2026-12-07)
 NOVIRUS_MSG="No viral sequences (supported by|with) at least"
 # integration calls counted as real (hpv_integrations.tsv, n_integrations): at least this many supporting fragments
 # and a host-side mapping quality at least this high, whatever VIRUSBreakend's FILTER says. Its PASS is very strict
@@ -342,7 +342,7 @@ merge)
           split($6, b, ","); split(b[1], e, "|"); mq = (e[4] != "") ? e[4] : "NA"
           if (partner == "") { split(e[1], a, ":"); chrom = a[1]; pos = a[2] } }
         # VIRUSBreakend integrations are breakend calls: VF (breakpoint support) is 0 and BVF holds the fragment
-        # count (seen 2026-12-07, PATIENT: VF=0, BVF=84 on the PASS call). Use whichever is larger.
+        # count (seen 2026-12-07 in one tumor: VF=0, BVF=84 on the PASS call). Use whichever is larger.
         vf = ($7 ~ /^[0-9]+$/) ? $7 + 0 : 0; bvf = ($8 ~ /^[0-9]+$/) ? $8 + 0 : 0
         sup = (vf > bvf) ? vf : bvf
         print p, t, s, chrom, pos, (($1 in type) ? type[$1] : last), $2, sup, $4, mq, $5 }' >> hpv_integrations_all.tsv

@@ -95,7 +95,7 @@ echo "FASTQs: all present"
 
 # ------------------------------------------------------------------ Manta/Strelka fixes + configs
 # sitecustomize.py: pyflow (Manta, Strelka) hangs on a localhost SMTP probe on Alpine nodes; this makes it fail fast.
-# manta_minEdgeObs4.ini: Manta's default config with minEdgeObservations = 4 (PATIENT: 74 h -> 22 h).
+# manta_minEdgeObs4.ini: Manta's default config with minEdgeObservations = 4 (slowest batch-1 pair: 74 h -> 22 h).
 mkdir -p "$PYFIX"
 for f in sitecustomize.py manta_minEdgeObs4.ini; do
   if [ ! -s "$PYFIX/$f" ]; then

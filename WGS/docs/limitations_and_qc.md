@@ -58,9 +58,9 @@ From the tp53_check reads-only run on batch1_final, 2026-12-04:
 - At 1–4 reads, a heterozygous mutation shows 0–2 mutant reads, which no caller can detect.
 - **So the absence of TP53 mutations (0/30 in tnfix, against ~85% of HPV− tumors in TCGA) mainly reflects missing
   coverage. It is not evidence of TP53-wild-type tumors.**
-- Only 3 tumors have usable TP53 coverage: PATIENT (13.8×), PATIENT (9.1×) and PATIENT (6.7×). None shows a coding
+- Only 3 tumors have usable TP53 coverage (6.7–13.8×). None shows a coding
   mutation.
-- One tumor shows a possible C238Y (PATIENT, 3 of 6 reads). It awaits the variant calls.
+- One tumor shows a possible C238Y (3 of 6 reads). It awaits the variant calls.
 
 ### Other GC-rich regions
 

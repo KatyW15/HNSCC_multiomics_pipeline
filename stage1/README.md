@@ -22,7 +22,7 @@ Single-pipeline test on Alpine:
 ```bash
 python3 bin/make_stage1_samplesheets.py \
     --master /path/to/master_samplesheet.csv \
-    --patients PATIENT --check-files \
+    --patients <patient_id> --check-files \
     --outdir samplesheets/test        # git-ignored
 ./run_pipeline.sh rnaseq samplesheets/test/rnaseq_samplesheet.csv test
 ```

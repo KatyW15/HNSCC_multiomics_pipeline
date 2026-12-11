@@ -121,7 +121,7 @@ Reportable variants:
   (ID2/ID7, SBS6/15/20/26/44), or MMR gene (MLH1/MSH2/MSH6/PMS2) inactivation. Others MSS; borderline = "indeterminate".
   CHORD already reports MSI tumors as cannot_be_determined, so the two must agree.
 - Decision (2026-12-10, batch1_final): all 30 tumors called MSS. Scores 0.00-0.36% (median 0.03%), no outlier;
-  top PATIENT 0.36% with 312 consensus indels (max in cohort 389). No MMR gene check (user's call). Report
+  top tumor 0.36% with 312 consensus indels (max in cohort 389). No MMR gene check (user's call). Report
   `msi_score` continuous, `msi_status` = MSS. Plot: msisensorpro/results_batch1_final_2026-12-10/.
 
 ## Limitations

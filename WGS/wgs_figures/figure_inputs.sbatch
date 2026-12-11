@@ -3,7 +3,7 @@
 # locally with wgs_figures.R. bcftools only: about 1-2 minutes per pair. Run consensus_calls.sbatch first.
 #
 #   sbatch figure_inputs.sbatch                                         # needs BATCH (export BATCH=<sarek outdir> first)
-#   PAIRS=PATIENT_tumor_wgs_vs_PATIENT_normal_wgs sbatch figure_inputs.sbatch      # quick test on one pair
+#   PAIRS=<patient>_tumor_wgs_vs_<patient>_normal_wgs sbatch figure_inputs.sbatch      # quick test on one pair
 #
 # Bundle layout (in $OUT, default figure_inputs/ inside the sarek folder, then tarred to
 # /scratch/alpine/$USER/transfer/<batch>_figure_inputs.tgz):

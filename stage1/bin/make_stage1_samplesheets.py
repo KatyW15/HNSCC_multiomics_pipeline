@@ -12,7 +12,7 @@ The sarek sheet's sex column is copied from the master sheet's sex column.
 Example:
     python3 make_stage1_samplesheets.py \\
         --master master_samplesheet.csv \\
-        --patients PATIENT \\
+        --patients <patient_id> \\
         --outdir samplesheets/test
 """
 

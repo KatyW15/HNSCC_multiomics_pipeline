@@ -1,12 +1,12 @@
 #!/bin/bash
 # MSIsensor-pro on every tumor/normal pair of a sarek batch, outside Nextflow.
 #
-# Why: in batch1_final_muse (2026-12-10) sarek created only ONE MSISENSORPRO_MSISOMATIC task (PATIENT) for 30 pairs:
+# Why: in batch1_final_muse (2026-12-10) sarek created only ONE MSISENSORPRO_MSISOMATIC task (the first pair) for 30 pairs:
 # the user-supplied --msisensorpro_scan list is consumed once, so a resume cannot fill in the other 29. This runs the
 # same tool (msisensor-pro 1.3.0, the image sarek uses) with the same GRCh38 scan list on the recalibrated CRAMs.
 #
 #   sbatch msisensorpro_pairs.sbatch                      # submits the array + summary; needs BATCH (export BATCH=<sarek outdir> first)
-#   sbatch --export=ALL,PAIRS=PATIENT msisensorpro_pairs.sbatch   # subset (patients, ':'-separated)
+#   sbatch --export=ALL,PAIRS=<patient> msisensorpro_pairs.sbatch   # subset (patients, ':'-separated)
 #   STEP=summary bash msisensorpro_pairs.sbatch           # only rebuild the summary table
 #
 # Needs setup module msisensorpro (Alpine_setup_postSarek.sh): image, GATK.GRCh38 FASTA and scan list.
@@ -14,7 +14,8 @@
 #   <pair>/<pair>           MSIsensor-pro report (+ _dis, _all, _unstable)
 #   msisensorpro_summary.tsv  pair, total_sites, unstable_sites, msi_score_pct (same format as the MuSE run's table)
 #   logs/, scripts/
-# Check: PATIENT should match sarek's own result in batch1_final_muse/msisensorpro_summary.tsv (499046 sites, 0.02%).
+# Check: that one pair should match sarek's own result in batch1_final/muse_run/msisensorpro_summary.tsv (499046 sites, 0.02%;
+# the separate MuSE run, batch1_final_muse, was moved there on 2026-12-11).
 #SBATCH --job-name=msisensorpro
 #SBATCH --partition=acpu
 #SBATCH --account=amc-general
@@ -27,7 +28,7 @@ set -euo pipefail
 
 BATCH=${BATCH:?set BATCH= to the sarek output folder of the batch, e.g. /scratch/alpine/$USER/HNSCC_analysis/1_WGS/batch2}
 OUT=${OUT:-$BATCH/msisensorpro}
-SAREK_MSI=${SAREK_MSI:-$(dirname "$BATCH")/$(basename "$BATCH")_muse/msisensorpro_summary.tsv}
+SAREK_MSI=${SAREK_MSI:-$BATCH/muse_run/msisensorpro_summary.tsv}   # batch 1 only (optional cross-check; skipped if absent)
 STEP=${STEP:-submit}
 THREADS=${THREADS:-8}
 SHEET=$BATCH/csv/recalibrated.csv   # patient,sex,status,sample,cram,crai (status 1 = tumor)

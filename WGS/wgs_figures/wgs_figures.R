@@ -1082,8 +1082,8 @@ try_fig("14_hpv_reads", {
   } else {
     hs <- fread(f); hs[, rpm := hpv_reads / total_reads * 1e6]
     hs <- merge(hs, pairs[, .(patient, HPV)], by = "patient", all.x = TRUE)
-    # WGS call from HPV copies per cell (not just "any HPV read": cross-sample traces of 0.1-1 copies are common,
-    # e.g. PATIENT, and some normals carry a different HPV type than their tumor). NA = no result for that CRAM
+    # WGS call from HPV copies per cell (not just "any HPV read": cross-sample traces of 0.1-1 copies occur
+    # in some batch-1 samples, and some normals carry a different HPV type than their tumor). NA = no result for that CRAM
     MINC <- as.numeric(opt$hpv_min_copies); DRVC <- as.numeric(opt$hpv_driven_copies)
     hs[, copies := suppressWarnings(as.numeric(hpv_copies_per_genome))]
     hs[, wgs_tier := fcase(is.na(copies), NA_character_, hpv_type == "none" | copies == 0, "none",

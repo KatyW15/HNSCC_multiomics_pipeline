@@ -5,7 +5,7 @@
 #
 #   sbatch post_sarek_qc.sbatch                                   # needs BATCH (export BATCH=<sarek outdir> first)
 #   BATCH=/scratch/alpine/$USER/HNSCC_analysis/1_WGS/batch2 sbatch post_sarek_qc.sbatch
-#   SAMPLES=PATIENT_normal_wgs,PATIENT_tumor_wgs sbatch post_sarek_qc.sbatch   # quick test on a subset
+#   SAMPLES=<patient>_normal_wgs,<patient>_tumor_wgs sbatch post_sarek_qc.sbatch   # quick test on a subset
 #   STEP=report sbatch post_sarek_qc.sbatch                       # rebuild only the report (e.g. new thresholds)
 #
 # Steps, each its own Slurm job (the first job submits the others):

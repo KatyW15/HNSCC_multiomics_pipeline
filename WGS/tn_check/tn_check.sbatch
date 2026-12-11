@@ -4,7 +4,7 @@
 # Works on sarek's recalibrated CRAMs; sarek is not rerun.
 #
 #   sbatch tn_check.sbatch                                         # needs BATCH (export BATCH=<sarek outdir> first)
-#   PATIENTS=PATIENT,PATIENT sbatch tn_check.sbatch                # quick test on a subset
+#   PATIENTS=<patient1>,<patient2> sbatch tn_check.sbatch                # quick test on a subset
 #
 # Per patient: bcftools mpileup of both CRAMs at somalier's ~17k common SNP sites (MAPQ>=20, BQ>=20), autosomes.
 # Sites heterozygous in the patient: >=10 reads in each sample and 20-80% alt reads in the two samples together.

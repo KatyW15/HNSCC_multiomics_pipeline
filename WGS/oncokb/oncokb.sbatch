@@ -20,7 +20,8 @@
 # ../Alpine_setup_postSarek/ next to this folder.
 # Output ($OUT, default <batch>/oncokb): drivers_per_patient.tsv, driver_events.tsv, oncokb_mutations.tsv,
 # oncokb_cna.tsv, oncokb_version.tsv, query/ (exactly what was sent), annotated/ (OncoKB's answers),
-# private/ (patient key), scripts/; and /scratch/alpine/$USER/transfer/<batch>_oncokb.tgz for download.
+# private/ (patient key), scripts/; and /scratch/alpine/$USER/transfer/<batch>_oncokb.tgz for download
+# (everything except private/, which never leaves Alpine).
 #SBATCH --job-name=oncokb
 #SBATCH --partition=acpu
 #SBATCH --account=amc-general
@@ -87,5 +88,6 @@ if [ "$LOWSUPPORT" != none ] && ls "$LOWSUPPORT"/*_low_support.tsv >/dev/null 2>
 else echo "low support: not used (no $LOWSUPPORT/*_low_support.tsv)"; fi
 hnscc_R "$SRC/oncokb_post.R" "${POST[@]}"
 
-tar czf "$TRANSFER/${NAME}_oncokb.tgz" -C "$(dirname "$OUT")" "$(basename "$OUT")"
+# the bundle leaves out private/ (the ID <-> pseudonym key): it stays on Alpine only
+tar czf "$TRANSFER/${NAME}_oncokb.tgz" --exclude="$(basename "$OUT")/private" -C "$(dirname "$OUT")" "$(basename "$OUT")"
 echo "download: $TRANSFER/${NAME}_oncokb.tgz"

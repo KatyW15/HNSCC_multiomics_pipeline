@@ -16,7 +16,7 @@
 #
 #   sbatch consensus_calls.sbatch                                  # needs BATCH (export BATCH=<sarek outdir> first)
 #   BATCH=/scratch/alpine/$USER/HNSCC_analysis/1_WGS/batch2 sbatch consensus_calls.sbatch
-#   PAIRS=PATIENT_tumor_wgs_vs_PATIENT_normal_wgs sbatch consensus_calls.sbatch   # quick test on a subset
+#   PAIRS=<patient>_tumor_wgs_vs_<patient>_normal_wgs sbatch consensus_calls.sbatch   # quick test on a subset
 #   FORCE=1 sbatch consensus_calls.sbatch                          # redo pairs that already have output
 #
 # Per pair:
@@ -46,7 +46,7 @@
 #   MUSE=auto|1|0 (default auto: use MuSE if $MUSE_BATCH/variant_calling/muse exists; 1 = required)
 #   MUSE_BATCH= (default: $BATCH if it has variant_calling/muse, else ${BATCH}_muse)  MUSE_FILTER=all|PASS (default all: MuSE's README says keep PASS and
 #   Tier1-5 for WGS)  RESCUE_BLOCK=panel_of_normals,germline,orientation (comma list; empty = rescue regardless of
-#   filter). orientation added 2026-12-10: in batch1_final PATIENT, 12,661 rescues were almost all orientation-filtered
+#   filter). orientation added 2026-12-10: in one batch1_final tumor, 12,661 rescues were almost all orientation-filtered
 #   G>T/C>A (8-oxoG damage) that Strelka2 and MuSE both call; Mutect2's read-orientation model is the only caller that
 #   catches it. A changed list changes the mode, so every pair is redone on the next run.
 # A pair whose output was made in the other mode is redone automatically (no FORCE needed).
