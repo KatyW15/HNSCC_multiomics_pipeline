@@ -150,6 +150,7 @@ sbatch:
 
 ```bash
 tmux new -s sarek_batch2
+ssh persistence1
 cd /projects/$USER/HNSCC_multiomics_pipeline/WGS/sarek
 NAME=batch2 SHEET=/projects/$USER/HNSCC_analysis/samplesheets/batch2_sarek.csv \
   bash run_sarek.sh 2>&1 | tee -a /scratch/alpine/$USER/HNSCC_analysis/slurm_out/sarek_batch2_$(date +%F).log
