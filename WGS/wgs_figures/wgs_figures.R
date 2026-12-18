@@ -231,6 +231,14 @@ hatch_rect <- function(x, y, w, h) {   # white box, grey border, grey diagonal l
   grid::popViewport()
   grid::grid.rect(x, y, w, h, gp = grid::gpar(fill = NA, col = NA_BORDER, lwd = 0.8))
 }
+LOWSUP_SFX <- " (low support)"          # type name: "<class> (low support)"
+pale <- function(hex, keep = 0.45) {    # low-saturation version of a class colour (mixed toward white)
+  m <- grDevices::col2rgb(hex)
+  grDevices::rgb(t(255 - (255 - m) * keep), maxColorValue = 255)
+}
+lowsup_rect <- function(x, y, w, h, fill) {   # inset box + grey border: weaker evidence, independent of hue
+  grid::grid.rect(x, y, w * 0.62, h * 0.60, gp = grid::gpar(fill = fill, col = NA_BORDER, lwd = 0.8))
+}
 cell_fun <- function(x, y, w, h, v) {   # one cell: every alteration fills the cell; a mutation in a cell that
   # also has a copy-number event is drawn as a band across its middle, so both stay visible.
   # Reads the globals cols01 / cn_types / mut_types / ONCO_BG set by onco_pieces() for the figure being drawn.
@@ -238,10 +246,12 @@ cell_fun <- function(x, y, w, h, v) {   # one cell: every alteration fills the c
   if (isTRUE(v["Low coverage"])) {
     hatch_rect(x, y, w * 0.92, h * 0.88); return(invisible())
   }
+  low_on <- if (exists("low_types")) low_types[v[low_types]] else character()
   cn_on <- cn_types[v[cn_types]]; mut_on <- mut_types[v[mut_types]]
   if (length(cn_on)) grid::grid.rect(x, y, w * 0.92, h * 0.88, gp = grid::gpar(fill = cols01[cn_on[1]], col = NA))
   if (length(mut_on)) grid::grid.rect(x, y, w * 0.92, h * if (length(cn_on)) 0.36 else 0.88,
                                       gp = grid::gpar(fill = cols01[mut_on[1]], col = NA))
+  if (length(low_on) && !length(mut_on)) lowsup_rect(x, y, w * 0.92, h * 0.88, cols01[low_on[1]])
 }
 # VEP consequence -> mutation class shown in the oncoprint; several mutations in one cell -> the most severe
 onco_cls <- function(v) data.table::fcase(
@@ -259,18 +269,22 @@ onco_pieces <- function(ev_all, genes, s_order, vc) {
     mm <- matrix(FALSE, length(genes), length(s_order), dimnames = list(genes, s_order))
     e <- ev_all[type == t]; mm[cbind(match(e$gene, genes), match(e$patient, s_order))] <- TRUE; mm
   }), types)
+  low_types <- grep(LOWSUP_SFX, types, fixed = TRUE, value = TRUE)
   cn_types <- intersect(c("Amp", "Del", "Low support"), types)
-  mut_types <- setdiff(types, c(cn_types, "Low coverage"))
+  mut_types <- setdiff(types, c(cn_types, low_types, "Low coverage"))
+  assign("low_types", low_types, envir = .GlobalEnv)
   cols01 <- vc[types]; cols01[is.na(cols01)] <- "grey50"
   cols01 <- ifelse(nchar(cols01) == 9, substr(cols01, 1, 7), cols01)   # drop maftools' alpha suffix (#RRGGBBFF) only
   assign("cols01", cols01, envir = .GlobalEnv)
   assign("cn_types", cn_types, envir = .GlobalEnv); assign("mut_types", mut_types, envir = .GlobalEnv)
   leg_graphics <- lapply(setNames(types, types), function(t) function(x, y, w, h)
     if (t == "Low coverage") hatch_rect(x, y, w * 0.9, h * 0.9) else
-      grid::grid.rect(x, y, w * 0.9, h * 0.9, gp = grid::gpar(fill = cols01[[t]], col = NA)))
+      if (t %in% low_types) lowsup_rect(x, y, w * 0.9, h * 0.9, cols01[[t]]) else
+        grid::grid.rect(x, y, w * 0.9, h * 0.9, gp = grid::gpar(fill = cols01[[t]], col = NA)))
   list(mats = mats, types = types,
        leg_graphics = leg_graphics,
        leg_order = c(intersect(names(vc), mut_types), setdiff(mut_types, names(vc)), cn_types,
+                     low_types[order(match(sub(LOWSUP_SFX, "", low_types, fixed = TRUE), ONCO_SEV))],
                      intersect("Low coverage", types)))
 }
 LOW_COL <- "#56B4E9"  # light blue (Okabe-Ito sky; chosen 2026-12-11): "low support" mutation (not in the consensus; few reads) in the oncoprint and the 14_cn_heatmap_clustered tracks
@@ -285,8 +299,18 @@ if (nzchar(opt$lowsupport)) {
   wtab(LOWS, "low_support_mutations")
 }
 low_cells <- function(confirmed) {  # patient x gene low-support cells without a confirmed mutation of that gene
-  if (is.null(LOWS) || !nrow(LOWS)) return(data.table(gene = character(), patient = character()))
-  unique(LOWS[, .(gene, patient)])[!confirmed, on = c("gene", "patient")]
+  # cls = the mutation class (as in the oncoprint legend), so a low-support cell can carry its class colour.
+  # Rows whose consequence the tp53_check output does not give are "Unclassified" (annotate_low_support.py fills them).
+  if (is.null(LOWS) || !nrow(LOWS)) return(data.table(gene = character(), patient = character(), cls = character()))
+  L <- copy(LOWS)
+  cons <- if ("consequence" %in% names(L)) L$consequence else rep(NA_character_, nrow(L))
+  vt <- data.table::fcase(nchar(L$ref) == nchar(L$alt), "SNP",
+                          nchar(L$ref) > nchar(L$alt), "DEL", default = "INS")
+  L[, cls := fifelse(is.na(cons) | cons == "", NA_character_,
+                     onco_cls(vep_to_maf_class(cons, vt, L$ref, L$alt)))]
+  L <- L[, .(cls = if (all(is.na(cls))) "Unclassified" else
+               ONCO_SEV[min(match(cls[!is.na(cls)], ONCO_SEV))]), by = .(gene, patient)]
+  L[!confirmed, on = c("gene", "patient")]
 }
 
 # ---------------------------------------------------------------- gene coordinates (hg38, Entrez genes)
@@ -451,7 +475,10 @@ try_fig("01_oncoplot", {
   # low-support mutations: drawn like a CN event (own colour), only where the gene has no confirmed mutation
   confirmed <- unique(plot_maf@data[, .(gene = as.character(Hugo_Symbol), patient = as.character(Tumor_Sample_Barcode))])
   lowc <- low_cells(confirmed)[gene %in% drivers$gene]
-  low_cn <- lowc[, .(Gene = gene, Sample_name = patient, CN = rep("Low support", .N))]
+  # one type per mutation class, so a low-support cell keeps its class colour (paler, in a smaller box).
+  # The maftools palette has no classes, so it keeps the single "Low support" mark.
+  lowc[, type := if (opt$onco_palette == "maftools") "Low support" else paste0(cls, LOWSUP_SFX)]
+  low_cn <- lowc[, .(Gene = gene, Sample_name = patient, CN = type)]
   vc <- maftools:::get_vcColors(websafe = FALSE); vc["Low support"] <- LOW_COL; vc["Low coverage"] <- NA_COL
   low_txt <- if (nrow(lowc)) sprintf("Light blue = low-support mutation (%d tumors: in the reads or one caller, not in the consensus; not counted in TMB)",
                                      uniqueN(lowc$patient)) else ""
@@ -508,7 +535,8 @@ try_fig("01_oncoplot", {
     # matrix). Same data, sample order (maftools' sort from the first pass), gene order, colours and percentages.
     # maftools keeps the copy-number table as rows of @data (Amp/Del/...); mutations only here
     mut_d <- plot_na@data[as.character(Hugo_Symbol) %in% genes &
-                          !as.character(Variant_Classification) %in% c("Amp", "Del", "CNV", "Low support", "Low coverage"),
+                          !as.character(Variant_Classification) %in% c("Amp", "Del", "CNV", "Low support", "Low coverage") &
+                          !grepl(LOWSUP_SFX, as.character(Variant_Classification), fixed = TRUE),
                           .(n = .N, vc = as.character(Variant_Classification[1])),
                           by = .(gene = as.character(Hugo_Symbol), patient = as.character(Tumor_Sample_Barcode))]
     mut_d[n > 1, vc := "Multi_Hit"]   # as maftools: more than one driver mutation of the gene in the tumor
@@ -516,10 +544,14 @@ try_fig("01_oncoplot", {
     if (!opt$onco_palette %in% c("maftools", names(PAL01))) stop("onco_palette= must be maftools, cbioportal or okabe")
     if (opt$onco_palette != "maftools") {   # mutation classes; several mutations -> the most severe class
       mut_d <- plot_na@data[as.character(Hugo_Symbol) %in% genes &
-                            !as.character(Variant_Classification) %in% c("Amp", "Del", "CNV", "Low support", "Low coverage"),
+                            !as.character(Variant_Classification) %in% c("Amp", "Del", "CNV", "Low support", "Low coverage") &
+                          !grepl(LOWSUP_SFX, as.character(Variant_Classification), fixed = TRUE),
                             .(vc = ONCO_SEV[min(match(onco_cls(as.character(Variant_Classification)), ONCO_SEV))]),
                             by = .(gene = as.character(Hugo_Symbol), patient = as.character(Tumor_Sample_Barcode))]
       vc <- c(PAL01[[opt$onco_palette]]$cols, `Low coverage` = NA_COL); ONCO_BG <- PAL01[[opt$onco_palette]]$bg
+      for (cl in unique(lowc$cls)) {   # pale class colour for each low-support class present
+        vc[paste0(cl, LOWSUP_SFX)] <- if (cl %in% names(vc)) pale(vc[[cl]]) else "#BFC4C9"
+      }
       HPV_COL <- c(PAL01[[opt$onco_palette]]$hpv, unknown = "grey60")
       HPV01 <- list(indigo_sand = c("HPV+" = "#332288", "HPV-" = "#DDCC77"), greys = c("HPV+" = "#4D4D4D", "HPV-" = "#BDBDBD"),
                     purples = c("HPV+" = "#54278F", "HPV-" = "#CBC9E2"))
@@ -530,7 +562,7 @@ try_fig("01_oncoplot", {
     }
     ev_all <- rbind(mut_d[, .(gene, patient, type = vc)],
                     cn_in[Gene %in% genes, .(gene = as.character(Gene), patient = as.character(Sample_name), type = as.character(CN))],
-                    lowc[gene %in% genes, .(gene, patient, type = "Low support")],
+                    lowc[gene %in% genes, .(gene, patient, type)],
                     na_cells[, .(gene, patient, type = "Low coverage")])
     ev_all <- unique(ev_all[patient %in% s_order])
     ob <- onco_pieces(ev_all, genes, s_order, vc)
@@ -575,9 +607,15 @@ try_fig("01_oncoplot", {
                      "Applies to mutations only: amplifications and deletions come from copy number and are shown wherever found. ",
                      "Low-coverage tumors are left out of the % altered.")
     # low-support rule = tp53_check.py lowsupport defaults (--min-t-alt 2; no depth minimum)
-    low_cap <- if (nrow(lowc)) paste0(LOW_NAME, " = potential ", paste(unique(lowc$gene), collapse = "/"), " mutation with low support ",
-                                      "(shown if >=2 mutant reads in the tumor and none in the normal, at a coding or splice site, ",
-                                      "and not already a consensus call; no minimum depth; not counted in TMB)") else ""
+    low_cap <- if (!nrow(lowc)) "" else if (opt$onco_palette == "maftools")
+      paste0(LOW_NAME, " = potential ", paste(unique(lowc$gene), collapse = "/"), " mutation with low support ",
+             "(shown if >=2 mutant reads in the tumor and none in the normal, at a coding or splice site, ",
+             "and not already a consensus call; no minimum depth; not counted in TMB)")
+    else paste0("Small bordered box in a paler shade = potential ", paste(unique(lowc$gene), collapse = "/"),
+                " mutation with low support, coloured by its mutation class",
+                if ("Unclassified" %in% lowc$cls) " (\"Unclassified\" where the call has no annotated consequence)" else "",
+                ": >=2 mutant reads in the tumor and none in the normal, at a coding or splice site, not already a ",
+                "consensus call; no minimum depth; not counted in TMB or the % altered")
     cap01 <- c(strwrap(na_txt, width = 165), if (nzchar(low_cap)) strwrap(low_cap, width = 165))
     cap_lines <- length(cap01)
     open_fig("01_oncoplot_drivers", width = 13.5, height = 4.9 + 0.27 * length(genes))

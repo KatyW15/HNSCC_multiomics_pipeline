@@ -7,6 +7,13 @@
 #   BATCH=/scratch/alpine/$USER/HNSCC_analysis/1_WGS/batch2 sbatch post_sarek_qc.sbatch
 #   SAMPLES=<patient>_normal_wgs,<patient>_tumor_wgs sbatch post_sarek_qc.sbatch   # quick test on a subset
 #   STEP=report sbatch post_sarek_qc.sbatch                       # rebuild only the report (e.g. new thresholds)
+#   STEP=report with many samples: the GATK contamination step runs one job per sample; CONTAM_JOBS=N runs N at a
+#   time (N cpus, ~6N GB), e.g. 60 WGS CRAMs took over 6 h serially but under an hour with
+#     sbatch --time=12:00:00 --cpus-per-task=4 --mem=24G --export=ALL,STEP=report,CONTAM_JOBS=4 post_sarek_qc.sbatch
+#   It is resumable: samples that already have a contamination table are skipped (FORCE_CONTAM=1 to redo them).
+#
+# LOGS: a job submitted by setup writes to $OUT/logs/<step>_<jobid>.log; a step you sbatch yourself writes
+# post_sarek_qc_<jobid>.log in the folder you submitted from (the #SBATCH --output above).
 #
 # Steps, each its own Slurm job (the first job submits the others):
 #   setup     find CRAMs, reference, containers; download somalier; submit the jobs below
@@ -264,8 +271,12 @@ report)
 
   # 1. GATK contamination for every sample, from the pileup tables sarek's Mutect2 step wrote (one per CRAM;
   #    they do not depend on tumor/normal labels). Tumors are estimated against their matched normal, normals
-  #    on their own. Recomputed every run (seconds per sample).
-  CT=$OUT/gatk_contamination; rm -rf "$CT"; mkdir -p "$CT"
+  #    on their own. RESUMABLE: a sample whose contamination table is already there is skipped, so a run that
+  #    hits the time limit (6 h was not enough for 60 WGS CRAMs on 2026-12-10 and 2026-12-18) can just be
+  #    resubmitted. FORCE_CONTAM=1 recomputes everything.
+  CT=$OUT/gatk_contamination
+  if [ "${FORCE_CONTAM:-0}" = 1 ]; then rm -rf "$CT"; fi
+  mkdir -p "$CT"
   # one search of the mutect2 folder for all pileup tables (a find over all of variant_calling per sample took
   # most of the 2 h limit on batch1_final, 2026-12-10)
   find "$BATCH/variant_calling/mutect2" -name "*.mutect2.pileups.table" 2>/dev/null > "$CT/pileup_tables.txt" || true
@@ -273,22 +284,35 @@ report)
     find "$BATCH/variant_calling" -name "*.mutect2.pileups.table" 2>/dev/null > "$CT/pileup_tables.txt" || true
   echo "Mutect2 pileup tables found: $(wc -l < "$CT/pileup_tables.txt")"
   pileup() { grep -m1 "/$1\.mutect2\.pileups\.table$" "$CT/pileup_tables.txt" || true; }
-  nct=0
+  # CONTAM_JOBS= samples at a time (each call is single-threaded with a 4 GB heap, so N jobs need N cpus and
+  # about 6N GB; the default of 1 is the old behaviour). Output goes to .tmp and is renamed, so a cancelled or
+  # timed-out run never leaves a half-written table for the next run to trust.
+  nskip=0; njobs=${CONTAM_JOBS:-1}
   while IFS=, read -r patient _ status sample _; do
     cut -d, -f1 "$OUT/crams.txt" | grep -qxF "$sample" || continue   # only samples in this QC run
     P=$(pileup "$sample")
     [ -n "$P" ] || { echo "no Mutect2 pileup table for $sample: GATK contamination na"; continue; }
+    if [ -s "$CT/$sample.contamination.table" ] && [ -s "$CT/$sample.segments.table" ]; then
+      nskip=$((nskip + 1)); continue   # finished by an earlier run
+    fi
     MATCHED=()
     if [ "$status" = 1 ]; then
       N=$(awk -F, -v p="$patient" 'NR > 1 && $1 == p && $3 != 1 { print $4; exit }' "$SHEET")
       NP=$( [ -n "$N" ] && pileup "$N" || true )
       [ -n "$NP" ] && MATCHED=(-matched "$NP") || echo "no normal pileup for tumor $sample: estimated unmatched"
     fi
-    gatk CalculateContamination -I "$P" ${MATCHED[@]+"${MATCHED[@]}"} \
-      -O "$CT/$sample.contamination.table" -segments "$CT/$sample.segments.table" < /dev/null > "$CT/$sample.log" 2>&1 \
-      && nct=$((nct + 1)) || echo "CalculateContamination failed for $sample (see $CT/$sample.log)"
+    while [ "$(jobs -rp | wc -l)" -ge "$njobs" ]; do wait -n 2>/dev/null || wait; done
+    ( gatk CalculateContamination -I "$P" ${MATCHED[@]+"${MATCHED[@]}"} \
+        -O "$CT/$sample.contamination.table.tmp" -segments "$CT/$sample.segments.table.tmp" \
+        < /dev/null > "$CT/$sample.log" 2>&1 \
+        && mv "$CT/$sample.contamination.table.tmp" "$CT/$sample.contamination.table" \
+        && mv "$CT/$sample.segments.table.tmp" "$CT/$sample.segments.table" \
+        || { echo "CalculateContamination failed for $sample (see $CT/$sample.log)"
+             rm -f "$CT/$sample.contamination.table.tmp" "$CT/$sample.segments.table.tmp"; } ) &
   done < <(tail -n +2 "$SHEET")
-  echo "GATK contamination: $nct samples"
+  wait
+  shopt -s nullglob; ct_done=("$CT"/*.contamination.table)
+  echo "GATK contamination: ${#ct_done[@]} samples ($nskip reused from an earlier run, $njobs at a time)"
 
   # 2. pass/warn/fail tables
   mqc python3 "$S/qc_flags.py" --samplesheet "$SHEET" --thresholds "$S/qc_thresholds.json" --outdir flags \

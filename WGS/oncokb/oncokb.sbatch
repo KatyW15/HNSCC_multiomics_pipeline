@@ -10,7 +10,8 @@
 #
 #   sbatch oncokb.sbatch                                                         # batch1_final (default)
 #   sbatch --export=ALL,BATCH=/scratch/alpine/$USER/HNSCC_analysis/1_WGS/<batch> oncokb.sbatch
-#   ... ,CLINICAL=/path/master_samplesheet.csv     patient_id + sex (CNVkit male chrX correction)
+#   CLINICAL=/path/master_samplesheet.csv         patient_id + sex (CNVkit male chrX correction). REQUIRED;
+#                                                 run_downstream.sh passes it, a standalone sbatch must too
 #   ... ,CN=auto                                   ASCAT where plausible, else CNVkit (default cnvkit, as wgs_figures.R)
 #   ... ,COVERAGE=<coverage_qc folder>             default <batch>/qc/coverage_qc if it exists: driver genes the
 #                                                  tumor's coverage cannot assess are "low coverage", not wild type
@@ -52,7 +53,7 @@ script_dir() {  # under sbatch the script runs from a spool copy, so ask Slurm f
 }
 SRC=${SRC:-$(script_dir)}
 HNSCC_ENV=${HNSCC_ENV:-$SRC/../Alpine_setup_postSarek/hnscc_env.sh}
-CLINICAL=${CLINICAL:-$SRC/../../../HNSCC_pipeline_build/master_samplesheet.csv}
+CLINICAL=${CLINICAL:?set CLINICAL= to the master samplesheet CSV with patient_id and sex, e.g. --export=ALL,CLINICAL=/projects/$USER/HNSCC_analysis/samplesheets/master_samplesheet.csv}
 
 for f in oncokb_prep.R oncokb_run.py oncokb_post.R ../wgs_figures/wgs_common.R ../wgs_figures/hnscc_drivers.tsv; do
   [ -f "$SRC/$f" ] || { echo "ERROR: $SRC/$f not found (script folder detected as $SRC; set SRC= to override)."; exit 1; }

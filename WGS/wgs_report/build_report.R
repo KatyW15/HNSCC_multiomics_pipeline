@@ -16,7 +16,8 @@
 #   hpv=            hpv_results_table.R output (hpv_results_by_patient.csv ...); else HPV columns come from
 #                   results/tables/main/hpv_by_sample.tsv only
 #   qc=             QC summary to use instead of results/tables/main/qc_by_sample.tsv (e.g. a re-graded one)
-#   germline=       germline_extract bundle; the germline table is not built yet, so this only lists what is there
+#   germline=       germline_extract bundle (or a germline_variants.tsv): fills S03 and the summary
+#                   germline column. Build the table first with wgs_report/germline_table.R
 #   pipeline_info=  sarek pipeline_info folder(s), ':'-separated: software versions for the methods
 #   batch=          batch name for titles                                                  [folder name of results/..]
 #
@@ -89,6 +90,11 @@ dev   <- rd(RES, "tables/supplemental/oncokb_driver_events.tsv")
 okm   <- rd(RES, "tables/supplemental/oncokb_mutations.tsv")
 calls <- fread(file.path(RES, "tables/supplemental/consensus_all_calls.tsv.gz"), sep = "\t", quote = "")
 hpvp  <- if (nzchar(opt$hpv)) fread(file.path(opt$hpv, "hpv_results_by_patient.csv")) else NULL
+germ  <- if (nzchar(opt$germline)) {   # germline_table.R output inside the germline_extract bundle
+  gf <- if (dir.exists(opt$germline)) list.files(opt$germline, "^germline_variants\\.tsv$", full.names = TRUE,
+                                                 recursive = TRUE) else opt$germline
+  if (length(gf) == 1 && file.exists(gf)) rd(gf) else NULL
+} else NULL
 ovr   <- if (nzchar(opt$hpv) && file.exists(file.path(opt$hpv, "other_viruses_review.csv")))
            fread(file.path(opt$hpv, "other_viruses_review.csv")) else NULL   # S15
 hpvs  <- rd(RES, "tables/main/hpv_by_sample.tsv")
@@ -233,7 +239,11 @@ if (length(biogen)) {
   S[, circ_biogenesis_altered := patient %in% be$patient]
   S[, circ_biogenesis_events := be$genes[match(patient, be$patient)]]
 }
-S[, germline := if (nzchar(opt$germline)) "candidates extracted; table not built yet" else "pending"]
+S[, germline := if (is.null(germ)) { if (nzchar(opt$germline)) "candidates extracted; table not built" else "pending" }
+                else vapply(patient, function(p) {
+                  g <- germ[patient == p]
+                  if (!nrow(g)) "none reported" else paste(sort(unique(g$gene)), collapse = "; ")
+                }, "")]
 setcolorder(S, c("patient", "tumor_id", "normal_id", "hpv_clinical"))
 setorder(S, patient)
 
@@ -275,7 +285,16 @@ S_TABLES <- list()
 add <- function(id, name, dt, desc) S_TABLES[[paste0(id, "_", name)]] <<- list(dt = dt, desc = desc)
 add("S01", "somatic_variants_coding", SOM_COD, "Consensus somatic SNVs/indels that change a protein or hit a splice site: VEP, gnomAD, ClinVar, callers, copy number at the locus, and the full OncoKB annotation (oncogenicity, mutation effect, therapeutic/diagnostic/prognostic levels, whether the gene and the variant are curated, and the de-identified query id)")
 add("S02", "somatic_variants_all", SOM_ALL, "Every consensus somatic SNV/MNV/indel (TSV only; too large for the workbook)")
-add("S03", "germline_variants", data.table(status = "pending", note = "germline_extract runs after the Alpine maintenance; the filtered table (panels, gnomAD AF, ClinVar review) is built afterwards. Germline data are identifying: check IRB/consent terms before sharing."), "Germline variants (placeholder)")
+add("S03", "germline_variants",
+    if (!is.null(germ)) germ else data.table(status = "pending",
+      note = "run wgs_report/germline_table.R on the germline_extract bundle, then pass germline=<bundle> here"),
+    if (!is.null(germ))
+      paste("Reportable germline variants (germline_table.R): a candidate in an ACMG SF, cancer-predisposition,",
+            "HNSCC driver or circRNA biogenesis gene that ClinVar calls pathogenic/likely pathogenic (conflicting",
+            "verdicts excluded), or that is predicted loss-of-function with population AF < 0.1%. common_in_gnomad",
+            "and n_patients (how many of the cohort's unrelated patients carry it) flag common alleles and",
+            "recurrent artifacts. IDENTIFYING DATA: private institutional storage; check IRB/consent before sharing")
+    else "Germline variants (placeholder)")
 add("S04", "driver_status_by_patient", drv_s, "Driver status per patient and gene: the protein change for mutations (non-coding ones named), amp/homdel for copy number, or low coverage / low support; genes_low_coverage and genes_low_support list which genes")
 add("S05", "copy_number_driver_genes", merge(rd(FT, "driver_gene_copy_number.tsv"), rd(FT, "driver_detectability.tsv"), by = c("patient", "gene"), all = TRUE),
     "Driver genes: CNVkit amp/homdel call, plus % of coding bases callable (sets low coverage) and detection power (reference) per tumor")
@@ -360,7 +379,8 @@ coldesc <- c(
   n_oncogenic_drivers = "Driver-list genes with an OncoKB oncogenic/likely oncogenic event", n_driver_genes_low_coverage = "Driver genes (mutation-type) with no driver mutation found and <50% of coding bases callable in this tumor (tumor >=10x and normal >=6x)",
   driver_events = "OncoKB oncogenic/likely oncogenic events in driver-list genes: mutations as the protein change (p.), non-coding ones named (splice site, promoter), copy-number as amp/homdel. Low-support TP53 calls are not included (see S04/S24)",
   circ_biogenesis_altered = "Any non-synonymous/splice mutation, amplification or homozygous deletion in a circRNA biogenesis gene (22-gene list)",
-  circ_biogenesis_events = "Which circRNA biogenesis genes and how", germline = "Germline table status")
+  circ_biogenesis_events = "Which circRNA biogenesis genes and how", germline = "Genes with a CANDIDATE germline variant in this patient (S03). Mostly unconfirmed: see S03's "
+    "tumor_support, n_patients and common_in_gnomad flags before treating any of them as a finding")
 for (a in grep("^arm_", names(S), value = TRUE)) coldesc[a] <- sprintf("Chromosome arm %s %s (>=50%% of the arm)", sub("arm_([^_]+)_.*", "\\1", a), sub(".*_", "", a))
 dict <- rbind(
   data.table(file = "main/wgs_summary.tsv", column = names(S), description = unname(coldesc[names(S)])),
@@ -425,7 +445,17 @@ doc <- c(
   "- **Normals are adjacent tissue:** some carry tumor DNA, which lowers sensitivity in those pairs (tp53_check tumor-in-normal estimate, S23).",
   "- **Copy number** is relative (CNVkit log2, not purity-corrected); purity/ploidy are reported only where ASCAT fit plausibly.",
   sprintf("- **QC:** no sample was excluded. %d tumors graded fail (%s); see S20.", length(qcfail), paste(qcfail, collapse = ", ")),
-  "- **Germline:** pending (table built after the germline extraction). Germline data are identifying; check IRB/consent terms before sharing.",
+  if (is.null(germ))
+    "- **Germline:** pending (table built after the germline extraction). Germline data are identifying; check IRB/consent terms before sharing."
+  else sprintf(paste("- **Germline: a candidate list, not a result.** %d variants in %d of %d patients pass the panel + ClinVar/LoF filter",
+                     "(S03), but only %d have a supporting read in the matched tumor, %d have none at >= 10x tumor coverage, and %d are",
+                     "carried by >= 3 unrelated patients here. Rare and loss-of-function germline calls from these normals are mostly",
+                     "false positives; confirm anything actionable with a targeted assay. Germline data are identifying; check",
+                     "IRB/consent terms before sharing."),
+               nrow(germ), uniqueN(germ$patient), n,
+               if ("tumor_support" %in% names(germ)) sum(germ$tumor_support == "yes") else NA_integer_,
+               if ("tumor_support" %in% names(germ)) sum(grepl("^no", germ$tumor_support)) else NA_integer_,
+               if ("n_patients" %in% names(germ)) sum(germ$n_patients >= 3) else NA_integer_),
   "- **Privacy:** study IDs are protected; keep this report in private institutional storage.")
 writeLines(doc, file.path(OUT, paste0(BATCH, "_WGS_report.md")))
 # Word version of the write-up (md_to_docx.py needs only python3 - no pandoc, no extra packages)

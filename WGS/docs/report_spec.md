@@ -80,6 +80,17 @@ Reportable variants:
 | `gnomad_af`, `clinvar_sig`, `clinvar_review` | VEP; review stars need a ClinVar VCF as a VEP `--custom` source (not in the cache) |
 | `panel` | CPG / ACMG SF / HNSCC driver / circ biogenesis |
 
+- 2026-12-18 BUILT: `wgs_report/germline_table.R` (+ `wgs_report/panels/`). Panels: ACMG SF v3.2 (81 genes, Miller
+  et al. Genet Med 2023) and Genomics England PanelApp "Adult solid tumours cancer susceptibility" v2.40, green
+  genes only (82) - used instead of Huang et al. 2018, whose list is only in a supplementary spreadsheet.
+  `second_hit` dropped: it needs ASCAT LOH, and only 4 of 30 tumors have a plausible ASCAT fit; the tumor VAF at
+  the site is reported instead. Added flags: `tumor_support` (reads for the variant in the matched tumor),
+  `n_patients` (how many unrelated patients in the cohort carry it), `common_in_gnomad`, `normal_vaf_ok`.
+- 2026-12-18 RESULT (batch1_final): 91 variants in 28/30 patients, but only 6 have any tumor support (all the same
+  common HFE p.C282Y) and 27 have none at >= 10x tumor coverage; FANCD2 c.1278+3_1278+6del appears in 14/30
+  unrelated patients at gnomAD AF 1e-5. Reported in full with the flags, and the write-up states that rare/LoF
+  germline calls on these normals (median depth 16x) are mostly false positives - a candidate list, not findings.
+
 ## 4. Figures
 
 - **Main figure: driver oncoprint** (`01_oncoplot_drivers` from `wgs_figures/wgs_figures.R`, the one shown at the

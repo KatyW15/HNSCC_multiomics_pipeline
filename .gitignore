@@ -25,3 +25,8 @@ assets/gencode/
 # Editors
 .vscode/
 *.swp
+
+# Editor / transfer leftovers (seen after uploading scripts to Alpine)
+*.fetch
+*.bak
+*.orig

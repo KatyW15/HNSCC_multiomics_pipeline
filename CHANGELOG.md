@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- `WGS/wgs_report/germline_table.R` + `WGS/wgs_report/panels/`: builds report table S03 from the germline_extract
+  bundle - panel membership (ACMG SF v3.2; PanelApp "Adult solid tumours cancer susceptibility" v2.40 green genes;
+  the HNSCC driver and circRNA biogenesis lists), ClinVar P/LP or rare predicted-LoF filter, tumor allele depth at
+  each site, and flags for tumor support, cohort recurrence, common gnomAD alleles and implausible normal VAF.
+  `build_report.R germline=<bundle>` fills S03 and the summary's germline column from it.
+- `WGS/germline/germline_extract.sbatch` added to the package (it was only in the working notes).
+- `WGS/tp53_check/annotate_low_support.py`: fills the consequence / protein change of low-support calls from
+  Ensembl's VEP REST API (coordinates only, no IDs), so the oncoprint can colour them by mutation class. Runs
+  locally - Alpine cannot reach EBI.
 - `wgs_figures.R` figure `04_oncoplot_circrna_biogenesis`: an oncoprint of the curated circRNA biogenesis gene
   list (new `biogenesis=` option, default `docs/circrna_biogenesis_genes.csv`), every gene shown whether altered or
   not, with a strip for each gene's role in biogenesis. Table: `tables/circrna_biogenesis_alterations.tsv`. The
@@ -36,6 +45,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Nextflow quick start.
 
 ### Changed
+- HNSCC driver list verified and extended (2026-12-18): checked against the TCGA HNSC significantly mutated genes
+  (MutSigCV 2CV, q <= 0.1, Broad GDAC run behind Nature 2015;517:576-82) and OncoKB's curated gene list. 38 of the
+  41 genes are OncoKB-curated with no role disagreement; the 9 TCGA-significant, OncoKB-curated genes that were
+  missing are added (ARID2, ASXL1, CTCF, KDM6A, MAPK1, PIK3R1, RASA1, RHOA, SMAD4), making 50. Tiers are no longer
+  used for the oncoprint's row order (rows are ordered by the number of altered tumors).
+- Low-support mutations in the driver oncoprint are now drawn in their own mutation class's colour, as a smaller
+  bordered box in a paler shade, instead of one flat light blue (`onco_palette=maftools` keeps the old mark).
 - Figures renumbered a second time (2026-12-16): the circRNA biogenesis oncoprint takes number 04 and the figures
   after it move up one (TCGA comparison 05 ... HPV integration map 21; clonality 22-23). Main figure 2 now comes
   from `14_cn_heatmap_clustered`. `02b` (top mutated genes) is the only figure that keeps a letter.
