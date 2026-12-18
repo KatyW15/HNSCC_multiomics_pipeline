@@ -45,6 +45,16 @@ number from batch1_final once it finishes.
   - The tumor libraries likely came from lower-quality DNA or a more PCR-dependent preparation. To confirm with the
     sequencing core: FFPE or fresh-frozen? PCR-free or PCR-amplified?
 
+**QC verdict (batch1_final QC report, thresholds reviewed and approved 2026-12-11).** No sample is excluded from
+analysis because of QC; warn/fail grades are caveats.
+- Identity is clean: every tumor pairs with its own normal, nothing matches another patient (highest 0.37, caused by
+  one slightly contaminated normal looking mildly similar to everyone), and genetic sex matches for all 60.
+- Contamination (GATK): no sample over 5%; 3 normals between 3% and 4.2%.
+- 6 tumors fail:
+  - 5 on GC/AT bias (4 with GC dropout > 9; 1 with AT dropout 9.1);
+  - 1 on mapping: only 84% of reads aligned (all others >= 91%), plus the lowest depth (16x) and no ASCAT fit.
+    Recorded as a note; the unaligned reads were not investigated (user decision 2026-12-11).
+
 ## 3. GC bias: consequences
 
 Any region rich in G and C bases is under-covered, much more in tumors than in normals.
@@ -58,7 +68,7 @@ From the tp53_check reads-only run on batch1_final, 2026-12-04:
 - At 1–4 reads, a heterozygous mutation shows 0–2 mutant reads, which no caller can detect.
 - **So the absence of TP53 mutations (0/30 in tnfix, against ~85% of HPV− tumors in TCGA) mainly reflects missing
   coverage. It is not evidence of TP53-wild-type tumors.**
-- Only 3 tumors have usable TP53 coverage (6.7–13.8×). None shows a coding
+- Only 3 tumors have usable TP53 coverage (13.8×, 9.1× and 6.7×). None shows a coding
   mutation.
 - One tumor shows a possible C238Y (3 of 6 reads). It awaits the variant calls.
 
@@ -70,7 +80,7 @@ From the tp53_check reads-only run on batch1_final, 2026-12-04:
   callable genome per pair (tumor ≥10×, normal ≥6×; `callable_mb.py`), not a fixed 2,900 Mb, so the
   rate is per callable megabase. Coding TMB uses a fixed 38 Mb and is not corrected.
 - **Copy number:** CNVkit "losses" of the GC-rich chromosomes 16, 17, 19 and 22 appear in many tumors *(tnfix)*.
-  - They define one of the three copy-number clusters (C1) in figure 07c. 19p/19q loss appears in more than half of
+  - They define one of the three copy-number clusters (C1) in figure 13. 19p/19q loss appears in more than half of
     every cluster.
   - CNVkit compares each tumor with its own normal, so only a *difference* in GC bias between the two matters.
   - Partial support for an artefact (2026-12-04, batch-1 QC metrics vs the tnfix clusters):
@@ -152,11 +162,11 @@ For each of the 41 driver genes and the TERT promoter, in each tumor (`cds_pair_
 
 Consequences:
 - **Mutation frequencies for the "poor" genes are lower bounds.** This includes the main HNSCC tumor suppressors
-  TP53, CASP8, NOTCH1, RB1 and HRAS. The oncoprint and the summary table mark them "not assessable" per tumor
-  (below), and the oncoprint's left bar gives % altered among assessable tumors only.
+  TP53, CASP8, NOTCH1, RB1 and HRAS. The oncoprint and the summary table mark them "low coverage" per tumor
+  (below), and the oncoprint's left bar gives % altered among tumors with adequate coverage only.
 - **Genes with good coverage can be compared with TCGA directly:** PIK3CA, FAT1, NFE2L2, FBXW7, TP63, ZNF750,
   KMT2C/D, NSD1, ARID1A.
-- **The TERT promoter** (78% GC) is essentially not assessable (27/30), so the absence of C228T/C250T calls means
+- **The TERT promoter** (78% GC) has low coverage in 27/30 tumors, so the absence of C228T/C250T calls means
   nothing.
 - **Amplification-only drivers** (CCND1, MYC, SOX2, CDK6, ...) are called from copy-number segments; their
   coding-exon coverage does not limit amplification calls.
@@ -167,16 +177,23 @@ when sarek finishes.
 
 Use in the report:
 - Table here: per gene, the cohort median % callable and detection power, and the number of tumors with power < 0.5.
-- **Built (2026-12-04): "not assessable" instead of wild type** when the gene's detection power in a tumor is < 0.5 and
-  no alteration was seen there:
+- **Built (2026-12-04): "low coverage" instead of wild type** (called "not assessable" until 2026-12-15). Rule since 2026-12-15: fewer than 50% of the gene's
+  coding bases callable in that tumor (tumor >= 10x and normal >= 6x) and no driver mutation found. (Until 12-15 the
+  rule was detection power < 0.5; the two agree for 97.5% of gene x tumor cells, and % callable is simpler to
+  explain. The power figures above are kept as a description of coverage.) Shown in:
   - **main oncoprint** (`wgs_figures.R coverage=`): grey bar; the left bar shows % altered among tumors where the gene
-    is assessable; tier-1 mutation drivers stay in the figure even with no detected alteration (so TP53 is shown);
-  - **figure 07c** mutation tracks: dark grey;
-  - **summary-table driver columns** (`oncokb_post.R coverage=`): the value "not assessable", plus
-    `n_driver_genes_not_assessable`.
+    has adequate coverage; tier-1 mutation drivers stay in the figure even with no detected alteration (so TP53 is shown);
+  - **figure 13** (clustered CN heatmap) mutation tracks: dark grey;
+  - **summary-table driver columns** (`oncokb_post.R coverage=`): the value "low coverage", plus
+    `n_driver_genes_low_coverage`.
 - Only genes whose driver-list alteration includes mutation are masked. Amplification-only genes (CCND1, MYC, SOX2,
   ...) come from copy-number segments, not coding-sequence depth.
 - A tumor with a detected alteration always counts as assessed.
+- **Figures 02 and 02b are masked the same way, but only for the genes coverage_qc profiled.** Its gene list
+  comes from mutation counts, not from the driver list, so most of its genes had no coding-depth profile. Added
+  2026-12-15: `coverage_qc/always_genes.txt` lists the 21 non-driver genes of that figure and their CDS was appended to
+  `target_cds_gencode_v46.bed`, so the next coverage_qc run covers all of them. Until that run, the figure hatches only
+  NOTCH1, KMT2D, FAT1 and PIK3CA, and names the unchecked genes in its caption.
 
 ## 5. Somatic variant calling
 
@@ -199,7 +216,7 @@ Use in the report:
   - Without ASCAT there are no LOH fraction, genome-doubling or clonality estimates.
 - **Possible GC artefacts** on chromosomes 16, 17, 19 and 22: see section 3.
 - **Male chrX** is shifted so that a single X copy reads as normal (not as a loss).
-- The copy-number clusters in figure 07c separate only weakly: silhouette ≤ 0.17 for every number of clusters tried.
+- The copy-number clusters in figure 13 separate only weakly: silhouette ≤ 0.17 for every number of clusters tried.
   Read them as tendencies, not subtypes.
 
 ## 7. Other analyses

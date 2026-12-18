@@ -279,8 +279,9 @@ CHECKS = [
     ("Identity", [("PAIR_RELATEDNESS", "pair_relatedness", "T/N relatedness"),
                   ("MAX_UNRELATED_RELATEDNESS", "unrelated_relatedness", "relatedness to other patient")]),
     ("Contamination", [("CONTAM_GATK", "contamination", "GATK contamination %")]),
-    ("Purity", [("ASCAT_PURITY", "purity", "ASCAT purity")]),
 ]
+# ASCAT purity/ploidy are reported, not graded (2026-12-11): at this depth ASCAT often finds no real fit, and
+# copy number comes from CNVkit, so a missing fit says nothing about the sample.
 
 
 def grade_sample(s, info, vals, th):
@@ -291,8 +292,6 @@ def grade_sample(s, info, vals, th):
             g, why = grade(vals.get(metric), rule_for(th, key, info["type"]), label)
             if metric == "MAX_UNRELATED_RELATEDNESS" and why:
                 why += " (%s)" % vals.get("MOST_RELATED_OTHER")
-            if metric == "ASCAT_PURITY" and info["type"] == "tumor" and not vals.get(metric):
-                g, why = "warn", "no ASCAT fit"  # missing, or ASCAT's failure output (purity 0, ploidy 0)
             worst = max(worst, g, key=GRADES.index)
             if why:
                 reasons.append(why)
@@ -331,7 +330,7 @@ METRIC_COLS = [  # (key, title, description, suffix)
     ("GENETIC_SEX", "Genetic sex", "From X-chromosome heterozygosity (somalier sites)", ""),
     ("CONTAM_GATK", "GATK contam %", "GATK CalculateContamination (graded): tumors against their matched normal, normals on their own", "%"),
     ("CONTAM_CHARR", "CHARR %", "somalier CHARR (not graded: reads ~15% for clean samples in this data)", "%"),
-    ("ASCAT_PURITY", "Purity", "ASCAT aberrant cell fraction (tumors)", ""),
+    ("ASCAT_PURITY", "Purity", "ASCAT aberrant cell fraction (tumors; not graded, 0 or 1 = no real fit)", ""),
     ("ASCAT_PLOIDY", "Ploidy", "ASCAT ploidy (tumors)", ""),
 ]
 CHECK_NAMES = [c for c, _ in CHECKS] + ["Sex"]

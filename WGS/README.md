@@ -12,6 +12,10 @@ There are two parts, and one command for each:
    `run_downstream.sh` (section 3). It submits every module with the right Slurm dependencies. The modules read
    sarek's output folder and never rerun sarek. Each one is in its own folder and can also be run alone.
 
+When the modules have finished, `collect_results.sh` copies the key results into one folder, `<batch>/results/`, and
+packs it for download (section 3, "Collect the results"). "Outputs" near the end of this README describes every
+output folder and the key files.
+
 Everything runs on CU Research Computing's **Alpine** cluster (Slurm + Singularity), billed to the lab allocation
 `amc-general`. The figures are drawn at the end, either on your own computer or on Alpine.
 
@@ -19,6 +23,7 @@ Everything runs on CU Research Computing's **Alpine** cluster (Slurm + Singulari
 WGS/
 ├── sarek/                     1. sarek launcher, samplesheet builder, Alpine configs
 ├── run_downstream.sh          2. submits every downstream module below, in order
+├── collect_results.sh         3. copies the key results of a batch into <batch>/results/ (+ one download)
 ├── Alpine_setup_postSarek/    one-time software setup for the downstream modules (+ shared hnscc_env.sh)
 ├── post_sarek_qc/             QC report: Picard metrics, somalier identity/sex/contamination, MultiQC
 ├── tn_check/                  checks which sample of each pair is really the tumor (allelic imbalance)
@@ -28,6 +33,7 @@ WGS/
 ├── hpv_detection/             HPV type, load and integration sites (VIRUSBreakend)
 ├── tp53_check/                TP53 read-level check; the "low support" mutation list
 ├── wgs_figures/               bundles the small tables (figure_inputs.sbatch) and draws the figures (wgs_figures.R)
+├── wgs_report/                builds the final report: main overview + supporting tables, workbook, write-up
 ├── oncokb/                    OncoKB driver annotation (de-identified queries)
 ├── chord_hrd/                 homologous-recombination deficiency (CHORD)
 ├── ascat_refit/               optional diagnostic: refit ASCAT with other settings
@@ -272,6 +278,23 @@ Everything in the first column can be submitted at once, as soon as sarek has fi
 To run a module on a few samples first, use the overrides documented in each script's header:
 `PAIRS=`, `SAMPLES=` or `PATIENTS=`, with `:` between items.
 
+### Collect the results
+
+When every job has finished (`squeue -u $USER` shows nothing), gather the key files into one folder:
+
+```bash
+BATCH=/scratch/alpine/$USER/HNSCC_analysis/1_WGS/batch2 bash collect_results.sh
+```
+
+- **What it does:** it copies the headline table of each module, the supporting tables, the QC and coverage
+  reports, and the per-tumor variant files into `$BATCH/results/`, and writes a `MANIFEST.tsv` of where each file
+  came from.
+- **The download:** the whole folder is packed into `/scratch/alpine/$USER/transfer/<batch>_results.tgz`.
+- **Run time:** seconds. It only copies files, so you can run it on a login node.
+- **Rerunning** refreshes the folder. A module that hasn't run yet is listed as missing, and the rest is still
+  collected.
+- **Not included:** the OncoKB patient key and any germline data. See "Outputs" below.
+
 ### Figures and tables
 
 Download the bundles from `/scratch/alpine/$USER/transfer/`: figure inputs, HPV, coverage QC, TP53 check and
@@ -284,8 +307,32 @@ Rscript wgs_figures/wgs_figures.R inputs=<figure_inputs folder> out=figures_batc
 Rscript hpv_detection/hpv_results_table.R hpv=<hpv folder> out=hpv_tables clinical=master_samplesheet.csv
 ```
 
-- `wgs_figures.R` lists every option in its header. Copy number is drawn from CNVkit by default (`cn=cnvkit`);
-  see section 5.
+- `wgs_figures.R` lists every option in its header, including the full figure list (01-23 plus 02b; 22-23 need an
+  ASCAT fit, so batch 1 produces 01-21 and 02b). Figure 02 is every gene with an OncoKB oncogenic mutation, on the
+  HNSCC driver list or not; 02b is the top mutated genes with no driver filter; 04 is the curated circRNA
+  biogenesis gene list (`biogenesis=`, default `docs/circrna_biogenesis_genes.csv`). Copy number is drawn from CNVkit by default (`cn=cnvkit`); see section 5.
+- **Write figures outside OneDrive**, then copy them in. Writing straight into a OneDrive-synced folder has
+  crashed R partway through.
+
+### Final report
+
+Once the figures are drawn, build the report from the results folder, the figures and the figure-input bundle:
+
+```bash
+Rscript wgs_report/build_report.R results=<batch>/results figures=figures_batch2 inputs=<figure_inputs folder> \
+  clinical=master_samplesheet.csv hpv=hpv_tables pipeline_info=<pipeline_info folder> batch=batch2 out=report_batch2
+```
+
+| Part | Files |
+|---|---|
+| **Main**: the overview of every tumor | `main/wgs_summary.tsv` (one row per patient: HPV, depth and QC, TMB, copy number and arm events, signatures, MSI, HRD, driver status per gene, circRNA biogenesis genes); `main/01_oncoprint_drivers`; `main/02_cn_heatmap_clustered` |
+| **Supporting**: detail for deeper analysis | `supplemental/tables/S01`–`S27`: somatic variants (coding with the full VEP + OncoKB annotation, and all calls), germline (placeholder until built), driver status, copy number (driver genes, all genes, arms, segments, clusters), SVs, HPV (per patient, per sample, integrations, all viruses), signatures, MSI, HRD, QC, coverage, tumor/normal check, TP53, TMB denominator. `supplemental/figures/`: every other figure |
+| **Workbook** | `<batch>_WGS_report.xlsx`: every table, one sheet each, plus README and data dictionary sheets. The all-calls table is TSV only, because it's too large for Excel. |
+| **Write-up** | `<batch>_WGS_report.md` and the same text as `<batch>_WGS_report.docx` (Word): methods (with software versions), key findings, limitations; numbers filled in from the tables. The .docx is written by `wgs_report/md_to_docx.py`, which needs only python3 - no pandoc |
+| **Index** | `README.md`, `data_dictionary.tsv` (one row per table, and per column of the summary) |
+
+The report contains study IDs (protected): keep it in private institutional storage. It is planned to run on Alpine as
+the last downstream step.
 - To run the same thing on Alpine instead:
   `source Alpine_setup_postSarek/hnscc_env.sh; hnscc_R wgs_figures/wgs_figures.R ...`.
 
@@ -298,6 +345,9 @@ Rscript hpv_detection/hpv_results_table.R hpv=<hpv folder> out=hpv_tables clinic
 - **Copy what you keep off scratch**: CRAMs, VCFs, `consensus/`, `hpv/`, `qc/` and the module tables. PetaLibrary
   (`/pl/active/Dermatology_WangLab`) is the place for them. Anything left on `/scratch` is deleted 90 days after
   its last access.
+  - `results/` holds everything needed for the report.
+  - The rest of the batch folder is only needed to rerun a module or look at the reads. The CRAMs are the
+    expensive part to regenerate.
 
 ---
 
@@ -321,8 +371,11 @@ details are in `docs/report_spec.md` and `docs/limitations_and_qc.md`.
 - **TP53 / low support.** Mutations the consensus misses but the reads show weakly are listed by `tp53_check` as
   "low support": >= 2 tumor alt reads, 0 in the normal, coding or splice site. They are drawn as their own mark
   on the oncoprint and never counted in TMB.
-- **Not assessable.** Where coverage cannot detect a mutation (detection power < 0.5), driver genes are shown as
-  "not assessable", not as wild type.
+- **Low coverage.** A driver gene is shown as "low coverage", not as wild type, in a tumor where fewer than 50%
+  of its coding bases are callable (tumor >= 10x and normal >= 6x) and no driver mutation was found. Genes altered
+  only by amplification are never flagged. Option `callable_min=` (default 50) in `oncokb_post.R` and `wgs_figures.R`.
+  The top-mutated-genes figure uses the same mask, but only for the genes `coverage_qc` has profiled
+  (`coverage_qc/always_genes.txt`); the rest are drawn unhatched and named in the caption.
 - **Copy number.** ASCAT fits were implausible for 25 of 30 batch-1 tumors (30–440 Mb called homozygously
   deleted), and refitting did not fix them. Copy number comes from CNVkit (`cn=cnvkit`). Report ASCAT purity and
   ploidy only where its fit passes the checks in `wgs_figures.R`.
@@ -344,8 +397,87 @@ details are in `docs/report_spec.md` and `docs/limitations_and_qc.md`.
   sites had alt reads in the normal (`tp53_check` summary). This lowers sensitivity for those pairs.
 - **OncoKB.** Queries are de-identified: random sample IDs, with no patient IDs, read counts or VAFs. The
   key that maps them back stays in `oncokb/private/` on Alpine.
-- **QC report thresholds** (`post_sarek_qc/qc_thresholds.json`) are provisional. They were drafted on batch 1 and
-  have not been reviewed yet. Use the report to inspect each batch, not to exclude samples automatically.
+- **QC report** (`post_sarek_qc/qc_thresholds.json`, reviewed and approved on batch1_final, 2026-12-11).
+  - **No sample is excluded from analysis because of QC.** Warn and fail grades are caveats to report alongside
+    the results.
+  - **Thresholds changed after review:**
+    - relatedness to another patient: warn > 0.4, fail > 0.5;
+    - contamination: warn > 3%, fail > 5%;
+    - chimeric pairs: warn > 25%.
+  - **Kept:** mean coverage warn < 20x. **Not graded:** ASCAT purity, because copy number comes from CNVkit.
+  - **Batch 1 result:**
+    - Identity: all 60 samples pair correctly and genetic sex matches.
+    - Contamination: no sample over 5%.
+    - 6 tumors fail. Five have GC/AT bias. The sixth has only 84% of reads aligned; that's recorded as a note,
+      and the unaligned reads were not investigated.
+
+---
+
+## Outputs
+
+### The batch folder
+
+Everything for a batch is under `/scratch/alpine/$USER/HNSCC_analysis/1_WGS/<batch>/` (`$BATCH`). sarek writes the
+first group of folders; each downstream module writes its own folder.
+
+```
+<batch>/
+├── preprocessing/recalibrated/<sample>/   aligned reads: <sample>.recal.cram (+ .crai). The CRAMs every module reads
+├── variant_calling/<tool>/<pair>/          raw caller output: mutect2, strelka, muse, manta, ascat, cnvkit, controlfreec
+├── annotation/<tool>/<pair or sample>/     the same VCFs annotated by VEP (incl. Strelka germline calls on normals)
+├── reports/  multiqc/  csv/  pipeline_info/   sarek's QC, sample sheets with CRAM paths, software versions and run settings
+├── qc/                    QC report (report/<batch>_qc_report.html, report/flags/qc_summary.tsv)
+│   └── coverage_qc/       coverage report and per-gene detectability (cds_pair_gene.tsv)
+├── tn_check/              tumor/normal label check (<batch>_tn_check.tsv)
+├── consensus/<pair>/      consensus calls: <pair>.consensus.vcf.gz (the somatic call set), <pair>.calls.tsv
+├── msisensorpro/          msisensorpro_summary.tsv
+├── hpv/                   hpv_summary.tsv, hpv_integrations.tsv, all_viruses.tsv, samples/<sample>/
+├── tp53_check/            TP53 summary, caller records, pileup, low-support list
+├── figure_inputs/         the small per-pair tables the figures are drawn from (also downloaded as a bundle)
+├── oncokb/                driver annotation; private/ = patient key (stays on Alpine)
+├── chord/                 chord_predictions.tsv
+├── ascat_refit/           only if the optional refit was run
+└── results/               key results gathered by collect_results.sh (below)
+```
+
+### The results folder
+
+`collect_results.sh` builds `<batch>/results/` following the project's convention: one headline table per module
+in `tables/main/`, supporting detail in `tables/supplemental/`, files named `<module>_<content>`.
+
+| File | What it is | From |
+|---|---|---|
+| `tables/main/qc_by_sample.tsv` | QC grade (pass/warn/fail), reasons and metrics per sample | post_sarek_qc |
+| `tables/main/tn_check_by_patient.tsv` | tumor/normal label check per patient (no pair should be SWAPPED) | tn_check |
+| `tables/main/coverage_by_sample.tsv` | depth, GC bias and callable genome per sample | coverage_qc |
+| `tables/main/consensus_by_pair.tsv` | somatic call counts per pair, caller overlap, rescued calls | consensus_calls |
+| `tables/main/msi_by_pair.tsv` | MSIsensor-pro score (% unstable sites) | msisensorpro |
+| `tables/main/hpv_by_sample.tsv` | HPV type, reads and copies per cell for every CRAM | hpv_detection |
+| `tables/main/tp53_by_pair.tsv` | TP53 verdict per pair and tumor DNA in the normal | tp53_check |
+| `tables/main/oncokb_drivers_by_patient.tsv` | driver genes per patient: altered / low coverage / low support | oncokb |
+| `tables/main/chord_hrd_by_patient.tsv` | HR-deficiency call and probabilities | chord_hrd |
+| `tables/supplemental/` | all consensus calls, per-gene detectability, HPV integrations and other viruses, TP53 detail, OncoKB annotations, CHORD contexts, callable Mb (TMB denominator) | |
+| `reports/` | QC report, coverage report, sarek's MultiQC report | |
+| `variants/<pair>/` | consensus SNV/indel VCF (VEP-annotated), Manta somatic SVs, CNVkit segments | consensus_calls, sarek |
+| `MANIFEST.tsv`, `README.txt` | where every file came from, and what is missing | |
+
+### Made after download, for now
+
+The figures (`wgs_figures.R`) and the patient-level HPV table (`hpv_results_table.R`: `hpv_by_patient.csv`, the
+HPV module's headline table) are drawn on your own computer from the downloaded bundles ("Figures and tables" in
+section 3). The plan is to run them on Alpine as the last downstream step and have them land in `results/figures/`
+and `results/tables/`.
+
+### Kept apart on purpose
+
+- **The OncoKB patient key**, `oncokb/private/`, stays on Alpine and is never bundled.
+- **Germline data**: Strelka's germline calls on the normals, under `annotation/strelka/<normal>/`. These are not
+  part of `results/`.
+  - Germline variants can identify a person. Keep them in private institutional storage only.
+  - Check IRB/consent terms before reporting or sharing germline findings.
+  - A germline table is planned (`docs/report_spec.md`, section 3).
+- **Study IDs** appear in file contents and names. Treat them as protected: results stay on Alpine, PetaLibrary or
+  institutional storage, and never go into this repository or a public page.
 
 ## Relation to the rest of this repository
 

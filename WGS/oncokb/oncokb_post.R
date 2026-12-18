@@ -7,13 +7,14 @@
 #   dir=       oncokb folder made by oncokb_prep.R + oncokb_run.py                                           [required]
 #   drivers=   HNSCC driver list (gene, role, tier)                     [../wgs_figures/hnscc_drivers.tsv]
 #   coverage=  coverage_qc output (folder or cds_pair_gene.tsv); optional. A driver column with no event becomes
-#              "not assessable" where the gene's detection power in that tumor is < power_min (genes whose
+#              "low coverage" where < callable_min % of the gene's coding bases are callable in that tumor
+#              (tumor >= 10x, normal >= 6x; genes whose
 #              driver-list alteration includes "mut"; amplification-only genes are never masked), and
-#              n_driver_genes_not_assessable is added
-#   power_min= detection-power cutoff                                                                    [0.5]
+#              n_driver_genes_low_coverage is added
+#   callable_min= % of coding bases that must be callable                                                 [50]
 #   lowsupport= low-support mutations (tp53_check: folder or <batch>_tp53_low_support.tsv); optional. A driver cell
 #              with no confirmed mutation shows "mut (low support)" (kept with any amp/homdel in the cell, and it
-#              replaces "not assessable"); n_driver_genes_low_support is added. Never counted in n_oncogenic_drivers.
+#              replaces "low coverage"); n_driver_genes_low_support is added. Never counted in n_oncogenic_drivers.
 #   common=    shared readers                                                [../wgs_figures/wgs_common.R]
 #
 # Driver event rule (report_spec.md):
@@ -38,7 +39,7 @@ options(warn = 1)
 args <- commandArgs(trailingOnly = TRUE)
 script_dir <- tryCatch(dirname(normalizePath(gsub("~+~", " ", sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)), fixed = TRUE))),
                        error = function(e) ".")
-opt <- list(drivers = file.path(script_dir, "..", "wgs_figures", "hnscc_drivers.tsv"), coverage = "", power_min = "0.5", lowsupport = "",
+opt <- list(drivers = file.path(script_dir, "..", "wgs_figures", "hnscc_drivers.tsv"), coverage = "", callable_min = "50", lowsupport = "",
             common = file.path(script_dir, "..", "wgs_figures", "wgs_common.R"))
 for (a in args) { kv <- regmatches(a, regexpr("=", a), invert = TRUE)[[1]]; opt[[kv[1]]] <- kv[2] }
 if (is.null(opt$dir)) stop("usage: Rscript oncokb_post.R dir=<oncokb dir>")
@@ -72,7 +73,8 @@ M[, gene := fifelse(ONCOKB_HUGO_SYMBOL != "", ONCOKB_HUGO_SYMBOL, Hugo_Symbol)]
 M[, protein_change := fifelse(ONCOKB_PROTEIN_CHANGE != "", ONCOKB_PROTEIN_CHANGE, sub("^p\\.", "", HGVSp_Short))]
 tsg <- drivers[role == "TSG", gene]
 M[, evidence := fcase(ONCOGENIC %in% ONC, paste("OncoKB", ONCOGENIC),
-                      gene %in% tsg & Variant_Classification %in% TRUNC & ONCOGENIC %in% c("Unknown", "Inconclusive", ""),
+                      gene %in% tsg & gene == Hugo_Symbol & Variant_Classification %in% TRUNC &   # VEP's truncation must be in
+                        ONCOGENIC %in% c("Unknown", "Inconclusive", ""),                          # the same gene (not a nested one)
                       "truncating in driver-list TSG (no OncoKB verdict)",
                       default = "")]
 setcolorder(M, c("patient", "gene", "protein_change", "ONCOGENIC", "evidence"))
@@ -115,18 +117,17 @@ cnt <- EV[, .(n_oncogenic_drivers = uniqueN(gene[on_driver_list]), n_oncogenic_e
 W <- merge(W, cnt, by = "patient", all.x = TRUE)
 W[is.na(n_oncogenic_drivers), `:=`(n_oncogenic_drivers = 0L, n_oncogenic_events_all = 0L, other_oncogenic_genes = "")]
 lead <- c("patient", "n_oncogenic_drivers", "n_oncogenic_events_all", "other_oncogenic_genes")
-if (nzchar(opt$coverage)) {   # empty driver cells with low detection power -> "not assessable"
+if (nzchar(opt$coverage)) {   # empty driver cells with < callable_min % callable coding bases -> "low coverage"
   source(opt$common)
-  det <- read_detectability(opt$coverage, as.numeric(opt$power_min))[assessable == FALSE]
+  det <- read_detectability(opt$coverage, as.numeric(opt$callable_min))[assessable == FALSE]
   det <- det[gene %in% drivers[grepl("mut", alteration), gene]]   # amplification-only genes come from CN, never masked
   for (g in intersect(drivers$gene, unique(det$gene))) {
     i <- which(W[[g]] == "" & W$patient %in% det[gene == g, patient])
-    if (length(i)) set(W, i, g, "not assessable")
+    if (length(i)) set(W, i, g, "low coverage")
   }
-  W[, n_driver_genes_not_assessable := rowSums(as.matrix(.SD) == "not assessable"), .SDcols = drivers$gene]
-  lead <- c(lead, "n_driver_genes_not_assessable")
-  msg("coverage:", sum(W$n_driver_genes_not_assessable), "patient x driver-gene cells marked not assessable (power <",
-      opt$power_min, ")")
+  W[, n_driver_genes_low_coverage := rowSums(as.matrix(.SD) == "low coverage"), .SDcols = drivers$gene]
+  lead <- c(lead, "n_driver_genes_low_coverage")
+  msg("coverage:", sum(W$n_driver_genes_low_coverage), "patient x driver-gene cells marked low coverage (<", opt$callable_min, "% of coding bases callable)")
 }
 if (nzchar(opt$lowsupport)) {   # weak evidence for a mutation the consensus misses (tp53_check lowsupport)
   lf <- opt$lowsupport
@@ -137,9 +138,9 @@ if (nzchar(opt$lowsupport)) {   # weak evidence for a mutation the consensus mis
   for (k in seq_len(nrow(lw))) {
     i <- which(W$patient == lw$patient[k]); g <- lw$gene[k]; v <- W[[g]][i]
     if (grepl("(^|;)mut($|;)", v)) next                               # a confirmed mutation already
-    if (v == "not assessable" && "n_driver_genes_not_assessable" %in% names(W))
-      set(W, i, "n_driver_genes_not_assessable", W$n_driver_genes_not_assessable[i] - 1L)
-    set(W, i, g, if (v %in% c("", "not assessable")) "mut (low support)" else paste0("mut (low support);", v))
+    if (v == "low coverage" && "n_driver_genes_low_coverage" %in% names(W))
+      set(W, i, "n_driver_genes_low_coverage", W$n_driver_genes_low_coverage[i] - 1L)
+    set(W, i, g, if (v %in% c("", "low coverage")) "mut (low support)" else paste0("mut (low support);", v))
     set(W, i, "n_driver_genes_low_support", W$n_driver_genes_low_support[i] + 1L)
   }
   lead <- c(lead, "n_driver_genes_low_support")

@@ -12,7 +12,8 @@
 # genes and the circRNA biogenesis genes, prebuilt locally because Alpine cannot reach ftp.ebi.ac.uk (2026-12-04).
 # A gene not in that file needs the GTF instead: GTF=/path/gencode.v46.basic.annotation.gtf.gz (then the GTF is used).
 #
-# Genes: every gene in ../wgs_figures/hnscc_drivers.tsv (canonical CDS, GENCODE v46 basic) + extra_regions.bed
+# Genes: every gene in ../wgs_figures/hnscc_drivers.tsv plus always_genes.txt (canonical CDS, GENCODE v46
+# basic) + extra_regions.bed
 # (TERT promoter). Depth: samtools depth -a, MAPQ >= 20, duplicates/secondary/QC-fail excluded.
 # Callable base: tumor >= 10x and normal >= 6x (same rule as the TMB denominator, callable_mb.py).
 # Detection power: P(>= 3 alt reads) for a mutation at 25% VAF (clonal heterozygous at 50% purity), averaged over
@@ -62,8 +63,11 @@ for f in "$SRC/coverage_qc.py" "$SRC/extra_regions.bed" "$DRIVERS"; do
 done
 QC=(python3 "$SRC/coverage_qc.py")
 
-# genes: the driver list (first column) + EXTRA_GENES
+# genes: the driver list (first column) + always_genes.txt + EXTRA_GENES
 GENES=$(awk -F'\t' 'NR > 1 && $1 != "" { print $1 }' "$DRIVERS" | paste -sd, -)
+if [ -f "$SRC/always_genes.txt" ]; then
+  GENES=$GENES,$(grep -v '^#' "$SRC/always_genes.txt" | awk 'NF' | paste -sd, -)
+fi
 [ -n "${EXTRA_GENES:-}" ] && GENES=$GENES,$EXTRA_GENES
 
 # sample sheet: sarek's latest CRAM stage

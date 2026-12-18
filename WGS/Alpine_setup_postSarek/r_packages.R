@@ -18,8 +18,10 @@ pkgs <- c(
   "ggplot2", "patchwork", "ggrepel", "scales", "ragg", "circlize", "GenomicRanges", "IRanges", "GenomeInfoDb",
   "GenomicFeatures", "Biostrings", "AnnotationDbi", "MutationalPatterns", "maftools",
   "TxDb.Hsapiens.UCSC.hg38.knownGene", "org.Hs.eg.db",
-  # TCGA-style oncoprint (planned)
-  "ComplexHeatmap"
+  # oncoprint (01) and CN heatmap (07c)
+  "ComplexHeatmap",
+  # final report workbook (wgs_report/build_report.R)
+  "writexl"
 )
 # GitHub packages pinned to the commits tested locally (2026-12-01)
 gh <- c(

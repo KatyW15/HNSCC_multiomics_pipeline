@@ -205,19 +205,26 @@ gene_cn <- function(seg, coords, genes = NULL) {
 }
 
 # ---------------------------------------------------------------- driver-gene detectability (coverage_qc)
-read_detectability <- function(path, power_min = 0.5) {
+read_detectability <- function(path, callable_min = 50) {
   # coverage_qc cds_pair_gene.tsv (or its folder) -> patient, gene, power, pct_callable, tumor_mean, assessable.
-  # A gene is assessable in a tumor when the chance of seeing a clonal heterozygous mutation (detection power,
-  # see coverage_qc.py) is >= power_min. Missing pairs/genes count as assessable (no evidence of low coverage).
+  # A gene is assessable in a tumor when >= callable_min % of its coding bases are callable (tumor >= 10x and
+  # normal >= 6x, coverage_qc defaults; the thresholds are read from the column name). Rule chosen by the user
+  # 2026-12-15 over detection power (simpler to explain; same verdict for 97.5% of batch-1 gene x tumor cells).
+  # Detection power is still returned for reference. Missing pairs/genes count as assessable.
   f <- if (dir.exists(path)) file.path(path, "cds_pair_gene.tsv") else path
   if (!file.exists(f)) stop("coverage table not found: ", f, " (coverage_qc cds_pair_gene.tsv)")
   d <- fread(f, sep = "\t")
   pcol <- grep("^detection_power", names(d), value = TRUE)[1]
   ccol <- grep("^pct_callable", names(d), value = TRUE)[1]
-  if (is.na(pcol)) stop(f, " has no detection_power column (older coverage_qc version?)")
-  d <- d[, .(patient = as.character(patient), gene = as.character(gene), power = suppressWarnings(as.numeric(get(pcol))),
-             pct_callable = if (is.na(ccol)) NA_real_ else suppressWarnings(as.numeric(get(ccol))),
+  if (is.na(ccol)) stop(f, " has no pct_callable column (older coverage_qc version?)")
+  d <- d[, .(patient = as.character(patient), gene = as.character(gene),
+             power = if (is.na(pcol)) NA_real_ else suppressWarnings(as.numeric(get(pcol))),
+             pct_callable = suppressWarnings(as.numeric(get(ccol))),
              tumor_mean = suppressWarnings(as.numeric(tumor_mean)))]
-  d[, assessable := is.na(power) | power >= power_min]
+  d[, assessable := is.na(pct_callable) | pct_callable >= callable_min]
+  # depth thresholds behind pct_callable_T<x>x_N<y>x, for figure captions
+  attr(d, "tumor_min") <- suppressWarnings(as.integer(sub(".*_T([0-9]+)x.*", "\\1", ccol)))
+  attr(d, "normal_min") <- suppressWarnings(as.integer(sub(".*_N([0-9]+)x.*", "\\1", ccol)))
+  attr(d, "callable_min") <- callable_min
   d[]
 }

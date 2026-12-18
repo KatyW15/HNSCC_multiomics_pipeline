@@ -30,7 +30,7 @@ Outputs:
 | | `n_snv`, `n_indel`, `consensus_rule` | counts and the rule used (currently M2∩S2; planned ≥2 of M2/S2/MuSE for SNVs) | MuSE pinned |
 | CNA burden | `fga` | fraction of genome with CN ≠ ploidy baseline | ready |
 | | `loh_frac` | fraction of genome with LOH (needs allele-specific CN, so ASCAT) | ASCAT refit |
-| | `arm_3q_gain`, `arm_9p_loss`, … | key HNSCC arm events | ready: `tables/cn_arm_calls.tsv` (wgs_figures.R 07c) |
+| | `arm_3q_gain`, `arm_9p_loss`, … | key HNSCC arm events | ready: `tables/cn_arm_calls.tsv` (wgs_figures.R figure 13) |
 | Drivers | one column per gene: TP53, CDKN2A, PIK3CA, FAT1, NOTCH1, KMT2D, CASP8, HRAS, NSD1, TRAF3, CYLD, PTEN, EGFR, CCND1, … (tier 1-2 of `wgs_figures/hnscc_drivers.tsv`) | value = `mut` / `amp` / `homdel` (combinations joined by `;`; `mut;loh` once ASCAT refit) / empty; only driver events: OncoKB Oncogenic/Likely Oncogenic, or truncating in a driver-list TSG with no OncoKB verdict | ready: `oncokb/drivers_per_patient.tsv` (`oncokb/oncokb.sbatch`) |
 | | `n_oncogenic_drivers` | genes on the full driver list with a driver event (`n_oncogenic_events_all` counts any gene) | " |
 | circRNA biogenesis | `circ_biogenesis_altered`, `circ_biogenesis_genes` | any somatic non-synonymous mutation (every non-synonymous class incl. splice site; no OncoKB filter), deep deletion or amplification in a gene of `../circrna_biogenesis_genes.csv` (22 genes; Y/N + gene list with event type) | gene list reviewed 2026-12-04 |
@@ -85,7 +85,7 @@ Reportable variants:
 - **Main figure: driver oncoprint** (`01_oncoplot_drivers` from `wgs_figures/wgs_figures.R`, the one shown at the
   2026-11-19 lab meeting): HNSCC driver mutations plus CNVkit amplifications/deep deletions per patient, grouped by HPV,
   TMB bar on top. Regenerate on batch1_final (with OncoKB-filtered drivers and the ASCAT-refit CN once available).
-- **Supporting figures** (from wgs_figures.R): `01b` top-mutated genes, TMB by HPV, signature exposures, CN frequency
+- **Supporting figures** (from wgs_figures.R, numbered 01-20 since 2026-12-15): figure `02` every gene with an OncoKB oncogenic mutation (added 2026-12-16; driver list or not), `02b` top-mutated genes with no driver filter, TMB by HPV, signature exposures, CN frequency
   plot, purity/ploidy, HPV integration map, plus the CN heatmap below.
 - **Supporting: clustered CN heatmap modelled on TCGA HNSCC 2015 (Nature 517:576) Fig. 1b** (copy in `wgs_report/`). It is not an
   oncoprint: it is a genome-wide copy-number heatmap, with chromosomes 1-22, X running down the side, one column per
@@ -96,7 +96,7 @@ Reportable variants:
   `07_cn_heatmap` binning, which already has tumors as rows. Turn it on its side, cluster, and add the tracks.
   Optional extra tracks: CDKN2A/9p21 loss, CCND1 amp, TMB bar, purity. Fig. 1a (comparison with LUSC/CESC) has
   no equivalent here.
-  **Ready (2026-12-03): `07c_cn_heatmap_clustered` in wgs_figures.R.** CN = CNVkit for every tumor (cn=cnvkit, the
+  **Ready (2026-12-03): `14_cn_heatmap_clustered` (figure `07c` before the 2026-12-15 renumbering) in wgs_figures.R.** CN = CNVkit for every tumor (cn=cnvkit, the
   default since 2026-12-03, so all tumors share one scale). Ward clustering (Euclidean) of autosomal 1 Mb bins clipped
   to +-1; chrX shown, not clustered. k: `cn_k=auto` picks the k (2-6) most stable when 20% of tumors are left out
   (200 resamples, adjusted Rand index), among k with no cluster < max(3, 10%) (`cn_k_selection.tsv`). Tracks: CN
@@ -123,16 +123,22 @@ Reportable variants:
 - Decision (2026-12-10, batch1_final): all 30 tumors called MSS. Scores 0.00-0.36% (median 0.03%), no outlier;
   top tumor 0.36% with 312 consensus indels (max in cohort 389). No MMR gene check (user's call). Report
   `msi_score` continuous, `msi_status` = MSS. Plot: msisensorpro/results_batch1_final_2026-12-10/.
+- 2026-12-16: `msi_status` is written in the summary and in S18 as MSS / MSI-H with a 10% guard cutoff (no
+  validated WGS cutoff exists, so the guard only catches a gross outlier; the MMR-evidence check above still
+  decides a real MSI-H call). All 30 batch-1 tumors are MSS.
 
 ## Limitations
 `limitations_and_qc.md`: sequencing QC, GC bias and its consequences (TP53 under-covered: missing TP53 calls are a
 sensitivity problem), per-gene detectability (from coverage_qc `cds_pair_gene.tsv`), caller/CN/annotation caveats.
-Plan: show a driver gene as "not assessable" (not wild type) where its detection power in that tumor is < 0.5.
+Rule since 2026-12-15: show a driver gene as "low coverage" (not wild type) where fewer than 50% of its coding bases
+are callable in that tumor (tumor >= 10x, normal >= 6x) and no driver mutation was found. The same mask is applied to
+figures 02 (OncoKB oncogenic genes) and 02b (top mutated genes) for the genes coverage_qc has profiled.
+(Changed 2026-12-15: rule is now < 50% of coding bases callable at tumor >= 10x / normal >= 6x, with no driver mutation found.)
 
 **Low-support mutations (decided 2026-12-09).** A coding mutation the consensus misses but the data weakly support
 (>= 2 tumor alt reads, none in the normal, not germline P72R; from reads or a single caller) is its own category:
 `mut (low support)` in the summary table driver columns (`oncokb_post.R lowsupport=`, plus
-`n_driver_genes_low_support`), a teal "Low support" mark in the oncoprint and 07c tracks (`wgs_figures.R lowsupport=`).
+`n_driver_genes_low_support`), a "Low support" mark in the oncoprint and the figure 13 tracks (`wgs_figures.R lowsupport=`).
 Never counted as altered (left out of the % altered), in n_oncogenic_drivers, TMB or signatures. Source:
 `tp53_check` `<batch>_tp53_low_support.tsv` (TP53 only so far; batch1_final: 6 tumors). Confirm in RNA-seq where possible.
 
@@ -147,5 +153,5 @@ Never counted as altered (left out of the % altered), in n_oncogenic_drivers, TM
       (`-c INFO/CLNSIG,INFO/CLNREVSTAT`) on the Strelka germline VCFs when the germline table is built.
 - [ ] Confirm Strelka germline VCFs for normals in batch1_final
 - [x] Callable-Mb denominator: `wgs_figures/callable_mb.py` (2026-12-03; synthetic test exact; real data on the batch1_final figure_inputs run)
-- [x] TCGA Fig. 1b-style clustered CN heatmap: `07c_cn_heatmap_clustered` (2026-12-03; tnfix test, 3 clusters, cluster vs HPV Fisher p = 0.04)
+- [x] TCGA Fig. 1b-style clustered CN heatmap: `14_cn_heatmap_clustered` (2026-12-03; tnfix test, 3 clusters, cluster vs HPV Fisher p = 0.04)
 - [x] circRNA biogenesis gene list reviewed (2026-12-04): `../circrna_biogenesis_genes.csv` (22 genes with function, evidence, citations). Same list to be used in the RNA-seq analysis

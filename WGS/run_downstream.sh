@@ -134,4 +134,5 @@ If a job fails, the jobs waiting on it stay pending with reason "DependencyNever
 (scancel <id>), fix the failed module, then rerun this script with the modules that already finished in SKIP=
 (':'-separated), or submit the remaining modules by hand (README, section 3).
 What to check in each module's output: README, section 3.
+When every job has finished: BATCH=$BATCH bash collect_results.sh  (key results -> $BATCH/results/ + one download)
 EOF

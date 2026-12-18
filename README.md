@@ -33,7 +33,7 @@ this repository.
 ### WGS
 
 Everything is in [`WGS/README.md`](WGS/README.md). You only need the `WGS/` folder, and that README shows how to
-download just that folder. After the one-time setup, a batch is two commands:
+download just that folder. After the one-time setup, a batch is three commands:
 
 ```bash
 cd /projects/$USER/HNSCC_multiomics_pipeline/WGS
@@ -44,6 +44,9 @@ NAME=batch2 SHEET=/path/to/batch2_sarek.csv bash sarek/run_sarek.sh
 # 2. when sarek has finished: every downstream module, submitted with one command
 BATCH=/scratch/alpine/$USER/HNSCC_analysis/1_WGS/batch2 CLINICAL=/path/to/master_samplesheet.csv \
   bash run_downstream.sh
+
+# 3. when those jobs have finished: the key results in one folder (<batch>/results/) and one download
+BATCH=/scratch/alpine/$USER/HNSCC_analysis/1_WGS/batch2 bash collect_results.sh
 ```
 
 The sarek samplesheet is made from the master samplesheet with `WGS/sarek/make_sarek_samplesheet.py`. Read the

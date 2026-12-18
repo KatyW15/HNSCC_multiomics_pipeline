@@ -8,11 +8,12 @@
 # (wgs_figures/figure_inputs.sbatch), the OncoKB token in ~/.oncokb_token (chmod 600), and internet access.
 # A few minutes for 30 tumors.
 #
-#   sbatch --export=ALL,BATCH=/scratch/alpine/$USER/HNSCC_analysis/1_WGS/<batch>,CLINICAL=/path/master_samplesheet.csv oncokb.sbatch
-#   CLINICAL (required): master samplesheet, patient_id + sex columns (CNVkit male chrX correction)
+#   sbatch oncokb.sbatch                                                         # batch1_final (default)
+#   sbatch --export=ALL,BATCH=/scratch/alpine/$USER/HNSCC_analysis/1_WGS/<batch> oncokb.sbatch
+#   ... ,CLINICAL=/path/master_samplesheet.csv     patient_id + sex (CNVkit male chrX correction)
 #   ... ,CN=auto                                   ASCAT where plausible, else CNVkit (default cnvkit, as wgs_figures.R)
 #   ... ,COVERAGE=<coverage_qc folder>             default <batch>/qc/coverage_qc if it exists: driver genes the
-#                                                  tumor's coverage cannot assess are "not assessable", not wild type
+#                                                  tumor's coverage cannot assess are "low coverage", not wild type
 #   ... ,LOWSUPPORT=<tp53_check folder>            default <batch>/tp53_check if it has a *_low_support.tsv
 #   (COVERAGE=none / LOWSUPPORT=none to leave either out)
 #
@@ -32,7 +33,7 @@
 #SBATCH --output=oncokb_%j.log
 set -euo pipefail
 
-BATCH=${BATCH:?set BATCH= to the sarek output folder of the batch, e.g. /scratch/alpine/$USER/HNSCC_analysis/1_WGS/batch2}
+BATCH=${BATCH:-/scratch/alpine/$USER/HNSCC_analysis/1_WGS/batch1_final}
 NAME=$(basename "$BATCH")
 IN=${IN:-$BATCH/figure_inputs}
 OUT=${OUT:-$BATCH/oncokb}
@@ -51,7 +52,7 @@ script_dir() {  # under sbatch the script runs from a spool copy, so ask Slurm f
 }
 SRC=${SRC:-$(script_dir)}
 HNSCC_ENV=${HNSCC_ENV:-$SRC/../Alpine_setup_postSarek/hnscc_env.sh}
-CLINICAL=${CLINICAL:?set CLINICAL= to the master samplesheet CSV (needs patient_id and sex columns)}
+CLINICAL=${CLINICAL:-$SRC/../../../HNSCC_pipeline_build/master_samplesheet.csv}
 
 for f in oncokb_prep.R oncokb_run.py oncokb_post.R ../wgs_figures/wgs_common.R ../wgs_figures/hnscc_drivers.tsv; do
   [ -f "$SRC/$f" ] || { echo "ERROR: $SRC/$f not found (script folder detected as $SRC; set SRC= to override)."; exit 1; }

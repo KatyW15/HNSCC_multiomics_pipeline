@@ -1,0 +1,50 @@
+# Genes profiled in addition to the driver list (hnscc_drivers.tsv), one per line, "#" for comments.
+# Added 2026-12-15: the genes of the "top mutated genes by count" figure that are not drivers. They are
+# profiled so that figure can carry the same low-coverage hatching as the driver oncoprint; without
+# coverage for them, an undercovered long gene looks unmutated rather than unassessed.
+TTN
+AHNAK
+AHNAK2
+PBX2
+EIF5A
+CCNJ
+MUC16
+SPATA31D1
+COL6A5
+CSMD1
+KIR2DS4
+LRP2
+NRP1
+RBM7
+USP10
+NBPF1
+PIK3R4
+PRDM7
+UNC13C
+UTP14A
+VCAN
+# Added 2026-12-16: the circRNA biogenesis genes (circrna_biogenesis_genes.csv), so figure 03b can carry the same
+# low-coverage hatching. Their CDS is already in target_cds_gencode_v46.bed; they only need to be in this list,
+# because coverage_qc.sbatch filters the target BED by gene name.
+QKI
+FUS
+MBNL1
+RBM20
+ESRP1
+ILF3
+HNRNPL
+NOVA2
+SFPQ
+YTHDC1
+ADAR
+DHX9
+SF3B1
+DDX39B
+DDX39A
+YTHDF2
+RIDA
+RNASEL
+UPF1
+G3BP1
+METTL3
+ALKBH5
